@@ -1,0 +1,17 @@
+{
+ "modified": [
+  "backend/jonah/api/app.py"
+ ],
+ "new": [
+  "backend/jonah/employee_bridge/__init__.py",
+  "backend/jonah/employee_bridge/api.py",
+  "backend/jonah/employee_bridge/core/__init__.py",
+  "backend/jonah/employee_bridge/core/cc_guard.py",
+  "backend/jonah/employee_bridge/core/cc_runner.py",
+  "backend/jonah/employee_bridge/core/guardlib.py",
+  "backend/jonah/employee_bridge/registry.py",
+  "backend/jonah/employee_bridge/tool.py",
+  "backend/tests/test_employee_bridge.py",
+  "backend/tests/test_employee_bridge_live.py"
+ ]
+}

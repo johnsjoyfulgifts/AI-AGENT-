@@ -1,7 +1,7 @@
 # Continuation Checkpoint
 
-- Saved: 2026-12-14 23:25
+- Saved: 2026-12-15 00:01
 - Task: -
-- Done: Steps 1-3 done: version=0.9.0 (folder==ZIP), verified dev copy rc2-integration (117 hashes OK), baseline 160p/1s RC2, 97p/3s repo, guard 89 PASS
-- Next (exact stopping point): Step 4: read real RC2 schema/API (models.py, api/work.py, engine/approvals.py, bridge.py, deps.py), write docs/INTEGRATION_SPEC.md, then TDD employee_bridge in dev copy
+- Done: Steps 4-7 done: bridge implemented+tested (201p/1s), live smoke PASS, originals unchanged, dev ZIP built, report written
+- Next (exact stopping point): Owner decides: apply F1 to dev copy? promote bridge to trial? Optional: Employee dashboard panel
 - Blockers/approvals: none

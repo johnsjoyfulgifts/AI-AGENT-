@@ -73,3 +73,8 @@ OK (skipped=3)
 - RC2 0.9.0 dev copy (`C:\Users\JONAH\JONAH-DEV\rc2-integration`, own venv): **160 passed, 1 skipped** in 89s = matches audit, no difference.
 - This repo (`tests/`, run with RC2 venv pytest): **97 passed, 3 skipped**.
 - `tools/verify_cc_guard.py`: **89 PASS, 0 FAIL, 1 NOT TESTED** (live item, needs --live).
+
+## 2026-12-15 Integration (RC2 0.9.0 dev copy + employee_bridge)
+- RC2 suite + 41 bridge tests: 201 passed / 1 skipped (baseline 160/1). Flag ON full run: 200 passed / 2 skipped / 1 deselected.
+- Live smoke (real claude -p 2.1.332, disposable workspace): PASS. This repo: 98 passed / 3 skipped. verify_cc_guard: 89 PASS / 0 FAIL / 1 NOT TESTED.
+- Originals re-hashed: 117/117 + ZIP SHA-256 identical. Dev ZIP SHA-256 ee7d4992e7adb1990a594f692a830c3c4ebdefff0b1ffa6453d38aeb1995ee0d. Details: docs/INTEGRATION_REPORT.md
