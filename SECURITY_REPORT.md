@@ -10,3 +10,6 @@
 | 2026-12-14 | low | Command allow-list is a heuristic; npm/pip/python scripts can run arbitrary code inside workspace | open |
 | 2026-12-14 | medium | Backup encryption implemented (AES-GCM); passphrase loss = unrecoverable backups; no key rotation yet | mitigated |
 | 2026-12-14 | low | Scheduler runs unattended but cannot approve; risky actions still queue for owner approval | accepted |
+
+## 2026-12-14 RC2 finding F1 (Medium, latent) - FIXED in working copy
+Finance API (list/void/verify/add entry, budgets get/put) ignored project isolation for roles below admin. Fix: project_access checks + visible-project filter, 404 for out-of-scope. Patch: patches/rc2_F1_finance_project_isolation.patch. Original RC2 NOT modified; applying to RC2 needs owner approval.

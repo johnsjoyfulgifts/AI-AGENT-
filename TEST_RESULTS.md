@@ -44,3 +44,9 @@ OK (skipped=1)
 OK (skipped=1)
 ```
 
+
+## 2026-12-14 RC2 F1 fix (work/rc2 copy)
+- New tests/test_finance_isolation.py: 3 FAILED on original RC2 (leak confirmed), 3 passed on fix.
+- Full RC2 suite on fixed copy: 163 passed, 1 skipped (was 160/1). This repo: 56 tests OK (1 skipped).
+
+## 2026-12-14 09:55 — WINDOWS (owner laptop) after rebase onto rc1-core: 71 tests OK, 1 skipped — PASS
