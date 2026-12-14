@@ -11,3 +11,4 @@
 - 2026-12-14 17:36 — tools/rc2_version_evidence.py (read-only folder-vs-ZIP SHA-256/manifest/version evidence, 7 tests) + docs/LAPTOP_INTEGRATION_PROMPT.md; 100 unit tests
 - 2026-12-14 18:10 — evidence tool: runtime dir skip rule now top-level only (backend/jonah/storage hashed); owner confirmations appended to laptop prompt; 101 tests
 - 2026-12-15 00:01 — Integration: employee_bridge built in dev copy (41 tests, live smoke PASS); dev ZIP ee7d4992...; see docs/INTEGRATION_REPORT.md
+- 2026-12-14 18:36 — docs/LAPTOP_PHASE2_PROMPT.md written (F1 dev apply, creator-authority rules, approvals bridge, dashboard panel, 4-role tests, regression, DEV2 zip, acceptance report)

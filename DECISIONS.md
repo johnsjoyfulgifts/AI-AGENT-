@@ -7,3 +7,4 @@
 - 2026-12-14 17:36 — Integration approved (owner option A): dev copy only; RC2 = system of record for tasks/approvals/audit; bridge additive behind flag; F1 patch stays unapplied but bridge enforces project isolation itself
 - 2026-12-14 18:10 — Owner confirmed RC2 target = JONAH AI OS 0.9.0 RC (folder==ZIP, evidence docs/RC2_VERSION_EVIDENCE.md). Integration continues on dev copy; F1 unapplied.
 - 2026-12-15 00:01 — MANAGER maps to RC2 admin (no manager role); owner-only approval via runtime wrapper of approvals.decide when flag on; task created_by reassigned to runner on Run, requester kept in plan+audit
+- 2026-12-14 18:36 — Owner approved (2026-12-14): F1 review+apply to DEV COPY ONLY; Employee dashboard panel; Claude-command approvals via RC2 approvals; fix Manager/Staff creator authority (no silent ownership change/no broader authority). Stop after dev phase for acceptance.
