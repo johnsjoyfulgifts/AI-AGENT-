@@ -5,3 +5,4 @@
 - 2026-12-14 03:08 — RC2/Windows agent/scheduler/Postgres not accessible: built independent integration-ready core; SQLite now, Postgres-portable. Claude via API key env only.
 - 2026-12-14 04:13 — Encryption uses 'cryptography' lib (required for encrypted backups only); key only from JONAH_BACKUP_PASSPHRASE env.
 - 2026-12-14 17:36 — Integration approved (owner option A): dev copy only; RC2 = system of record for tasks/approvals/audit; bridge additive behind flag; F1 patch stays unapplied but bridge enforces project isolation itself
+- 2026-12-14 18:10 — Owner confirmed RC2 target = JONAH AI OS 0.9.0 RC (folder==ZIP, evidence docs/RC2_VERSION_EVIDENCE.md). Integration continues on dev copy; F1 unapplied.

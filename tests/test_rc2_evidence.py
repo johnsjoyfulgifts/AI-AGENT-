@@ -51,4 +51,10 @@ class T(unittest.TestCase):
         rep, _ = self.run_(zp); m = rep["folder_manifest_checks"][0]; self.assertEqual((m["match"], m["MISMATCH"]), (1, 1)); self.assertTrue(rep["zips"][0]["sidecar_sha256_check"]["actual_matches"])
     def test_version_mentions_reported_without_choosing(self):
         rep, _ = self.run_(self.mkzip()); self.assertTrue(any("0.9.2" in k for k in rep["folder_version_mentions"])); self.assertTrue(any("0.9.0" in k for k in rep["folder_version_mentions"]))
+    def test_source_package_named_storage_is_hashed_but_top_level_storage_is_not(self):    # regression found on the laptop
+        self.w("backend/jonah/storage/db.py", "x = 1"); self.w("storage/blob.bin", "CANARY")
+        rep, out = self.run_(self.mkzip()); self.assertEqual(rep["zips"][0]["compare_to_folder"]["differing"], 0)
+        self.assertNotIn("CANARY", out); self.assertIn("storage", rep["folder_excluded"]["dirs"]); self.assertNotIn("backend/jonah/storage", rep["folder_excluded"]["dirs"])
+        files = json.dumps(rep); self.assertGreaterEqual(rep["folder_files_hashed"], 5)
+
 if __name__ == "__main__": unittest.main()

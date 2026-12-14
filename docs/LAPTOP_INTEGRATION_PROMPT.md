@@ -40,3 +40,14 @@ Re-hash the original folder and ZIP and compare to the pre-work manifest/hash: m
 
 ## 7. Deliver
 Update the 7 memory files, `docs/INTEGRATION_REPORT.md`, and commit/push. The report has three separate lists: **COMPLETED** (with evidence: test counts, hashes), **PENDING**, **BLOCKED** (what exactly is needed and why). Include: exact version conclusion, list of existing RC2 files touched, how to run the dev copy (dev ports only, never the trial's port), and the next decision for the owner (apply F1 patch? promote integration to trial?). Do not promote anything yourself.
+
+---
+## OWNER CONFIRMATIONS (2026-12-14) - binding for steps 4-7
+- Target is **JONAH AI OS 0.9.0 Release Candidate** (not 0.9.2). Version question is closed by docs/RC2_VERSION_EVIDENCE.md.
+- Before continuing: re-verify the ORIGINAL folder and `release\JONAH_AI_OS_FINAL.zip` against `rc2_original_manifest_before.json` and the ZIP's SHA-256; record result. Record the dev copy's baseline checksums (`rc2-integration` manifest) as a saved file before any change, and diff against it at the end to list exactly which files changed.
+- Existing RC2 modules are NOT overwritten: new additive files + the minimal registration/config lines only; list each touched existing file with a before/after hash and the exact diff.
+- RC2 remains system of record: bridge creates/updates RC2 tasks and approvals through RC2's own services; no parallel task/approval tables or duplicate records (add a test that submitting/running through the bridge leaves exactly one RC2 task row and one approval row per action).
+- Backend/API enforcement for OWNER, MANAGER, STAFF, VIEWER, including project-level finance isolation inside the bridge; F1 patch stays unapplied (do not read it into the original).
+- Regression: full RC2 suite (baseline 160 passed / 1 skipped) + new bridge tests, this repo's suite (+ `verify_cc_guard.py`), then final re-hash of original folder and ZIP: must equal the saved values.
+- Deliver an integrated **development build** (zip of the dev copy, excluding secrets/data/venv, with SHA-256) and `docs/INTEGRATION_REPORT.md` with a PASS / FAIL / NOT TESTED table (one row per requirement above and per role/endpoint check, each with evidence), plus separate COMPLETED / PENDING / BLOCKED lists.
+- STOP and ask before anything that would write to the original folder/ZIP, touch the running trial, deploy, upgrade, migrate data or apply F1.

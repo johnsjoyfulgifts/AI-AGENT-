@@ -4,7 +4,9 @@ Never writes inside the folder or ZIP; never reads secret/DB/data files (exclude
 Usage: python tools/rc2_version_evidence.py --folder "C:\\Users\\JONAH\\JONAH AI OS" [--zip path\\to\\release.zip ...]"""
 import argparse, fnmatch, glob, hashlib, io, json, os, re, sys, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "data", "backups", "logs", "uploads", "storage", "dev", ".pytest_cache", "work"}
+ALWAYS_SKIP = {".git", "node_modules", "venv", ".venv", "__pycache__", ".pytest_cache"}
+TOP_ONLY_SKIP = {"data", "backups", "logs", "uploads", "storage", "dev", "work"}   # runtime/data folders: only at the project TOP level (so source packages like backend/jonah/storage/ are hashed)
+SKIP_DIRS = ALWAYS_SKIP | TOP_ONLY_SKIP
 SKIP_FILES = [".env", ".env.*", "*.key", "*.pem", "*.pfx", "*.db", "*.sqlite*", "*.sqlite3", "id_rsa*", "credentials*", "secrets*", "*password*", "*.kdbx", "*.pyc"]
 META_NAMES = ["VERSION", "VERSION.txt", "package.json", "pyproject.toml", "setup.cfg", "__init__.py", "manifest.json", "MANIFEST*", "RELEASE*", "BUILD*", "CHECKSUMS*", "SHA256SUMS*", "*.sha256", "CHANGELOG*", "RELEASE_NOTES*", "*.md"]
 VER_RX = re.compile(r"\b(0\.\d+\.\d+)(?:[ _-]?(?:DEV[ _-]?)?(RC\d+|rc\d+|dev|DEV))?")
@@ -22,8 +24,9 @@ def scan_folder(folder):
     files, excluded, unreadable = {}, {"dirs": set(), "files": 0}, []
     for d, dirs, fs in os.walk(folder):
         keep = []
+        top = os.path.normpath(d) == os.path.normpath(folder)
         for x in dirs:
-            if x.lower() in SKIP_DIRS: excluded["dirs"].add(os.path.relpath(os.path.join(d, x), folder).replace("\\", "/"))
+            if x.lower() in ALWAYS_SKIP or (top and x.lower() in TOP_ONLY_SKIP): excluded["dirs"].add(os.path.relpath(os.path.join(d, x), folder).replace("\\", "/"))
             else: keep.append(x)
         dirs[:] = keep
         for fn in fs:
@@ -41,7 +44,7 @@ def scan_zip(path):
         for n in names:
             rel = n[len(strip):] if strip and n.startswith(strip) else n
             parts = rel.split("/")
-            if any(p.lower() in SKIP_DIRS for p in parts[:-1]) or skipped(parts[-1]): excluded["files"] += 1; continue
+            if any(p.lower() in ALWAYS_SKIP for p in parts[:-1]) or (len(parts) > 1 and parts[0].lower() in TOP_ONLY_SKIP) or skipped(parts[-1]): excluded["files"] += 1; continue
             data = z.read(n); files[rel] = (sha(data), len(data))
             if is_meta(parts[-1]) and len(data) < BIG: texts[rel] = data.decode("utf-8", "replace")
     return files, excluded, texts, strip
