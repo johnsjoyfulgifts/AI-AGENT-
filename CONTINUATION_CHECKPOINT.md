@@ -1,7 +1,7 @@
 # Continuation Checkpoint
 
-- Saved: 2026-12-14 16:31
+- Saved: 2026-12-14 17:25
 - Task: CC guard Windows verification
-- Done: Guard hardened; tools/verify_cc_guard.py built; Linux live 90 PASS; rc3 zip
-- Next (exact stopping point): Owner: git pull; pip install -r requirements.txt; python -m unittest discover -s tests; python tools/verify_cc_guard.py ; then --live; send report
-- Blockers/approvals: Windows run pending; F1 patch awaiting owner review (not applied)
+- Done: Windows run #1 analysed: harness bug (WSL bash) + 1 real defect (C:x.txt) fixed; rc4
+- Next (exact stopping point): Owner: git pull; python tools\verify_cc_guard.py ; then --live
+- Blockers/approvals: Windows rerun pending; F1 patch awaiting owner review (not applied)

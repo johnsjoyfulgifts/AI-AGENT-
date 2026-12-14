@@ -6,3 +6,4 @@
 - 2026-12-14 04:13 — Scheduler (persistent, idempotent per period), AES-256-GCM encrypted backups (scrypt key from env), dashboard 'Run queued work' (single-flight, CSRF), integration design, Tanglish guide, laptop audit prompt. 71 tests.
 - 2026-12-14 04:57 — claude -p backend (claude_code_backend.py, cc_guard.py), backend=auto, approvals for denied Bash, docs/CLAUDE_CODE_MODE.md; live CLI confinement verified on Linux
 - 2026-12-14 16:30 — CC guard hardening + tools/verify_cc_guard.py (90 PASS Linux live), 2 ResourceWarnings fixed, 92 unit tests
+- 2026-12-14 17:25 — rc4-core: drive-relative path denial, exe-reason ordering, verify script uses real Git Bash only + quiet output, +1 unit test (93)

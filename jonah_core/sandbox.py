@@ -1,11 +1,15 @@
 """File-access sandbox: explicit allowed roots, traversal/symlink defence, secret-file denylist."""
-import fnmatch, os
+import fnmatch, os, re
 
 DENY_NAMES = ["*.pem", "*.key", "*.pfx", "*.p12", ".env", ".env.*", "id_rsa*", "id_ed25519*", "*.kdbx", "credentials*",
               "secrets*", "*password*", "*.keystore", "login data", "cookies*", "web data", ".netrc", ".npmrc", ".pgpass"]
 DENY_DIRS = {".ssh", ".aws", ".gnupg", ".git", "appdata", "$recycle.bin", "system volume information"}
 
 class AccessDenied(Exception): pass
+
+def is_drive_relative(p):
+    """'C:x.txt' = relative to that drive's *current directory* (per-process state): unpredictable, so never allowed on Windows."""
+    return bool(re.match(r"^[A-Za-z]:(?![\\/])", p))
 
 WIN_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 
@@ -22,6 +26,7 @@ class Sandbox:
 
     def resolve(self, path, write=False, allow_git=False):
         if "\x00" in path: raise AccessDenied("invalid path")
+        if os.name == "nt" and is_drive_relative(path): raise AccessDenied(f"drive-relative path not allowed: {path}")
         base = self.roots[0]
         rp = os.path.realpath(path if os.path.isabs(path) else os.path.join(base, path))  # follows symlinks/junctions
         root = next((r for r in self.roots if self._inside(rp, r)), None)

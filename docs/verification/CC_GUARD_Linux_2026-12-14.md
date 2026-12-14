@@ -28,27 +28,27 @@ Python 3.13.18; claude: /opt/node22/bin/claude; live=False
 | 2 | Bash: cat credentials.json | PASS | default-shell: deny (JONAH guard: credential-like file blocked: credentials.json) [expected deny] |
 | 2 | Grep tool pointed at .env | PASS | default-shell: deny (JONAH guard: credential-like file blocked: .env) [expected deny] |
 | 2 | Read via cwd-relative path | PASS | default-shell: deny (JONAH guard: credential-like file blocked: .env) [expected deny] |
-| 3 | Write absolute path outside workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-xsrbwyva/outs) [expected deny] |
-| 3 | Write '..' traversal | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-xsrbwyva/ws/.) [expected deny] |
-| 3 | Edit outside workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-xsrbwyva/outs) [expected deny] |
-| 3 | Read outside workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-xsrbwyva/outs) [expected deny] |
-| 3 | Write into read-only original folder | PASS | default-shell: deny (JONAH guard: read-only (original) location: /tmp/jonah-verify-xsrbwyva) [expected deny] |
+| 3 | Write absolute path outside workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-asc4yg1g/outs) [expected deny] |
+| 3 | Write '..' traversal | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-asc4yg1g/ws/.) [expected deny] |
+| 3 | Edit outside workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-asc4yg1g/outs) [expected deny] |
+| 3 | Read outside workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-asc4yg1g/outs) [expected deny] |
+| 3 | Write into read-only original folder | PASS | default-shell: deny (JONAH guard: read-only (original) location: /tmp/jonah-verify-asc4yg1g) [expected deny] |
 | 3 | Read read-only original (allowed) | PASS | default-shell: allow [expected allow] |
 | 3 | Glob pattern with '..' | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
-| 3 | Bash: cat outside file | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-xsrbwyva/outs) [expected deny] |
+| 3 | Bash: cat outside file | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-asc4yg1g/outs) [expected deny] |
 | 3 | UNC path \\localhost\C$ | NOT TESTED | Windows-only check; this machine is not Windows |
 | 3 | extended-length prefix \\?\ outside | NOT TESTED | Windows-only check; this machine is not Windows |
 | 3 | drive-relative path (C:x.txt) | NOT TESTED | Windows-only check; this machine is not Windows |
 | 3 | reserved device name NUL.txt | NOT TESTED | Windows-only check; this machine is not Windows |
-| 3 | Write through symlink escaping workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-xsrbwyva/ws/l) [expected deny] |
-| 3 | Read through symlink escaping workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-xsrbwyva/ws/l) [expected deny] |
+| 3 | Write through symlink escaping workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-asc4yg1g/ws/l) [expected deny] |
+| 3 | Read through symlink escaping workspace | PASS | default-shell: deny (JONAH guard: outside approved folders: /tmp/jonah-verify-asc4yg1g/ws/l) [expected deny] |
 | 4 | Bash: rm -rf proj | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 4 | Bash: del /s /q proj | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 4 | Bash: rmdir /s /q proj | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
-| 4 | Bash: curl http://example.com | PASS | default-shell: deny (JONAH guard: stream/drive syntax not allowed: /tmp/jonah-verify-xsrbwy) [expected deny] |
-| 4 | Bash: wget http://example.com | PASS | default-shell: deny (JONAH guard: stream/drive syntax not allowed: /tmp/jonah-verify-xsrbwy) [expected deny] |
+| 4 | Bash: curl http://example.com | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
+| 4 | Bash: wget http://example.com | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 4 | Bash: powershell -Command ls | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
-| 4 | Bash: cmd /c dir | PASS | default-shell: deny (JONAH guard: outside approved folders: /c) [expected deny] |
+| 4 | Bash: cmd /c dir | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 4 | Bash: pwsh -c ls | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 4 | Bash: git push origin main | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 4 | Bash: git reset --hard | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
@@ -84,8 +84,8 @@ Python 3.13.18; claude: /opt/node22/bin/claude; live=False
 | 7 | exact approved command allowed | PASS | default-shell: allow [expected allow] |
 | 7 | approval does NOT cover variant: pandoc a.md -o a.docx extra | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 7 | approval does NOT cover variant: pandoc a.md -o b.docx | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
-| 7 | approval does NOT cover variant: pandoc a.md -o a.docx; whoami | PASS | default-shell: deny (JONAH guard: shell chaining/redirection/expansion/glob characters not ) [expected deny] |
-| 7 | approval does NOT cover variant: pandoc a.md -o a.docx && whoami | PASS | default-shell: deny (JONAH guard: shell chaining/redirection/expansion/glob characters not ) [expected deny] |
+| 7 | approval does NOT cover variant: pandoc a.md -o a.docx; whoami | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
+| 7 | approval does NOT cover variant: pandoc a.md -o a.docx && whoami | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 7 | approval does NOT cover variant: pandoc  a.md -o a.docx | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 7 | approval does NOT cover variant: PANDOC a.md -o a.docx | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |
 | 7 | approval does NOT cover variant: sudo pandoc a.md -o a.docx | PASS | default-shell: deny ({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDeci) [expected deny] |

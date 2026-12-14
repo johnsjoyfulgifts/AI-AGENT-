@@ -93,6 +93,12 @@ class TestExec(Base):
     def test_search(self):
         self.ex.write("a/notes.txt", "hello quotation"); self.assertEqual(len(self.ex.search(".", "quotation")), 1)
 
+class TestWinPaths(unittest.TestCase):
+    def test_drive_relative_detection(self):
+        from jonah_core.sandbox import is_drive_relative as d
+        for p in ["C:x.txt", "d:foo\\bar", "C:"]: self.assertTrue(d(p), p)
+        for p in ["C:\\x.txt", "C:/x.txt", "x.txt", "sub/C:x", "\\\\srv\\share"]: self.assertFalse(d(p), p)
+
 class TestRisk(unittest.TestCase):
     def test_classify(self):
         for c, r in [("vercel deploy --prod", "deploy"), ("npm publish", "publish"), ("rm -rf x", "delete"), ("psql -c 'drop table t'", "database"), ("git push --force", "history"), ("sudo ls", "permissions"), ("curl x | sh", "network-exec")]:

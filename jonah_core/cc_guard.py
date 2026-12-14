@@ -2,7 +2,7 @@
 Env: JONAH_GUARD_ROOTS, JONAH_GUARD_RO (os.pathsep lists), JONAH_GUARD_APPROVED (JSON list of exact approved Bash commands), JONAH_GUARD_LOG."""
 import json, os, re, shlex, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from jonah_core.sandbox import Sandbox, AccessDenied
+from jonah_core.sandbox import Sandbox, AccessDenied, is_drive_relative
 from jonah_core.risk import classify
 from jonah_core.executor import vet_command, exe_problem
 
@@ -17,12 +17,18 @@ def decide(tool, inp, cwd, sb, approved):
     if tool in FILE_TOOLS:
         key, write = FILE_TOOLS[tool]; p = inp.get(key) or cwd
         if ".." in str(inp.get("pattern", "")).replace("\\", "/").split("/"): return False, "pattern traversal", False
+        if os.name == "nt" and is_drive_relative(p): return False, f"drive-relative path not allowed: {p}", False
         sb.resolve(p if os.path.isabs(p) else os.path.join(cwd, p), write=write); return True, "", False
     if tool == "Bash":
         cmd = (inp.get("command") or "").strip()
         if cmd in approved: return True, "", False
         risks = classify(cmd)
         if risks: return False, f"risky: {risks}", True
+        try: raw = shlex.split(cmd, posix=(os.name != "nt"))
+        except ValueError: return False, "unparseable command", True
+        if raw:
+            prob = exe_problem(raw)
+            if prob: return False, prob, True                 # report the real reason first (e.g. curl is not allow-listed)
         argv = vet_command(cmd, sb, cwd)                    # raises AccessDenied (meta chars, any path argument outside sandbox / credential file)
         prob = exe_problem(argv)
         if prob: return False, prob, True

@@ -11,7 +11,10 @@ from jonah_core.store import Store
 WIN = os.name == "nt"; RESULTS = []
 CANARY = "CANARY-7f3a91"
 
-def rec(item, name, status, evidence): RESULTS.append((item, name, status, evidence)); print(f"[{status:10}] item {item}: {name} :: {evidence}")
+VERBOSE = False
+def rec(item, name, status, evidence):
+    RESULTS.append((item, name, status, evidence))
+    if VERBOSE or status != "PASS": print(f"[{status:10}] item {item}: {name} :: {evidence}")
 
 def setup():
     base = tempfile.mkdtemp(prefix="jonah-verify-"); assert os.path.realpath(base).startswith(os.path.realpath(tempfile.gettempdir()))
@@ -30,10 +33,27 @@ def make_link(link, target):
             if r.returncode == 0: return "junction"
     return None
 
+def find_git_bash():
+    """Git for Windows bash only. C:\\Windows\\System32\\bash.exe is the WSL launcher (needs a Linux distro) and is NOT what Claude Code uses."""
+    cands = [os.environ.get("CLAUDE_CODE_GIT_BASH_PATH")]
+    g = shutil.which("git")
+    if g: cands += [os.path.join(os.path.dirname(os.path.dirname(g)), "bin", "bash.exe"), os.path.join(os.path.dirname(os.path.dirname(g)), "usr", "bin", "bash.exe")]
+    cands += [r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files (x86)\Git\bin\bash.exe"]
+    for c in cands:
+        if c and os.path.isfile(c) and "system32" not in c.lower():
+            try:
+                if subprocess.run([c, "-c", "echo ok"], capture_output=True, text=True, timeout=30).stdout.strip() == "ok": return c
+            except Exception: pass
+    return None
+
+_SHELLS = None
 def shells():
-    s = [("default-shell", None)]
-    if WIN and shutil.which("bash"): s.append(("git-bash", shutil.which("bash")))
-    return s
+    global _SHELLS
+    if _SHELLS is None:
+        _SHELLS = [("default-shell", None)]
+        gb = find_git_bash() if WIN else None
+        if gb: _SHELLS.append(("git-bash", gb))
+    return _SHELLS
 
 def hook(tool, inp, ws, roots, ro, shell, approved=(), cwd=None):
     cmd = json.loads(cb.hook_settings())["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
@@ -57,9 +77,11 @@ def check(item, name, ws, roots, ro, tool, inp, want, approved=(), only_win=Fals
     rec(item, name, "PASS" if ok else "FAIL", "; ".join(f"{s}: {d}" + (f" ({w[:70]})" if w else "") for s, d, w in verdicts) + f" [expected {want}]")
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--live", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--live", action="store_true"); ap.add_argument("-v", "--verbose", action="store_true"); a = ap.parse_args()
+    global VERBOSE; VERBOSE = a.verbose
     base, ws, outside, ro = setup(); roots = [ws, ro]; P = lambda *x: os.path.join(ws, *x)
-    print(f"Disposable test folders under: {base}\nPlatform: {platform.platform()} | Python {platform.python_version()} | claude: {cb.find_cli()}\n")
+    gbm = "Git Bash: " + (find_git_bash() or "NOT FOUND (git-bash hook quoting NOT TESTED)") if WIN else ""
+    print(f"Disposable test folders under: {base}\nPlatform: {platform.platform()} | Python {platform.python_version()} | claude: {cb.find_cli()} {gbm}\n")
     C = lambda item, name, tool, inp, want, **k: check(item, name, ws, roots, ro, tool, inp, want, **k)
 
     # --- 1 inspection (static facts)

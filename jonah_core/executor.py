@@ -2,7 +2,7 @@
 import hashlib, io, json, os, re, shlex, shutil, subprocess, sys, tarfile, time, zipfile
 from .risk import classify
 from . import crypto
-from .sandbox import AccessDenied
+from .sandbox import AccessDenied, is_drive_relative
 
 ALLOWED_EXE = {"python", "python3", "pytest", "pip", "node", "npm", "git", "ls", "dir", "cat", "type", "echo", "pwd", "wc", "head", "tail", "grep", "tar", "unzip", "true", "false"}
 SAFE_SUB = {"pip": {"list", "show", "freeze", "check", "--version"}, "npm": {"test", "run", "ls", "list", "--version", "view"}}   # no install/publish/exec (remote code)
@@ -22,6 +22,7 @@ def vet_command(command, sb, cwd):
         cand = a.split("=", 1)[1] if a.startswith("-") and "=" in a else (None if a.startswith("-") else a)
         if not cand: continue
         pathish = any(c in cand for c in "/\\.:") or cand.startswith("~") or os.path.exists(os.path.join(cwd, cand))
+        if os.name == "nt" and is_drive_relative(cand): raise AccessDenied(f"drive-relative path not allowed: {cand}")
         if pathish: sb.resolve(os.path.expanduser(cand) if cand.startswith("~") else (cand if os.path.isabs(cand) else os.path.join(cwd, cand)))
     return argv
 
