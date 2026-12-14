@@ -22,7 +22,7 @@ Folder: 117/117 hashes = `rc2_original_manifest_before.json` (both times). ZIP S
 | 11 | Employee dashboard panel (additive, nav only when flag on) | PASS | `frontend/src/pages/employee.tsx`; `npm run build` OK (node v24.19.0, npm 12.2.3), `npm audit`: 0 vulnerabilities |
 | 12 | Browser run on DEV server :8791 for OWNER/MANAGER/STAFF/VIEWER: controls match role; XSS inert; Tamil renders; approve works for OWNER only | PASS | `docs/evidence/ui/*.jpg` + README table; owner Approve click -> approval approved, task requeued. Non-owner approve refused server-side (tests); no Approve button shown to others |
 | 12b | Frontend unit/component tests | NOT TESTED | RC2 has no frontend test harness (no vitest/jest); covered by the browser run + API tests |
-| 13 | Role x flow tests incl. unauthenticated, one task + one approval row per action, audit chain verifies, flag-off unchanged | PASS | `test_employee_*` (111 tests) |
+| 13 | Role x flow tests incl. unauthenticated, one task + one approval row per action, audit chain verifies, flag-off unchanged | PASS | `test_employee_*` and `test_f1_*` files (109 new passing tests in total vs the 160 baseline) |
 | 14 | RC2 suite flag OFF | PASS | 269 passed / 3 skipped (baseline 160/1; Phase 1 201/1) |
 | 15 | RC2 suite flag ON | PASS | 268 passed / 3 skipped / 1 deselected (flag-off-only test) |
 | 16 | This repo's suite | PASS | 98 passed / 3 skipped |

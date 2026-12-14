@@ -13,3 +13,6 @@ Approvals pending: none. Nothing deployed.
 - claude -p backend: VERIFIED on Windows 11 (Python 3.12, Git Bash present): guard 89 PASS, live 96 PASS, 0 FAIL. Residual risk: allowed python scripts run with user rights.
 - Pending owner decisions (nothing applied): (1) review/apply F1 finance-isolation patch to live RC2 (patches/rc2_F1_finance_project_isolation.patch); (2) start JONAH AI OS integration on a COPY per docs/INTEGRATION_DESIGN.md using RC2 schema from docs/RC2_AUDIT.md.
 - Still not done: integration, browser screenshots tool, RC2 version confirmation (folder says 0.9.0, owner said 0.9.2), SIMTA/WINNEX inputs, final Windows trial package + Tamil/Tanglish guide polish.
+
+## 2026-12-15 Phase 2 status
+Dev copy `rc2-integration` has employee_bridge + F1/F1b + creator-authority + command approvals + Employee panel. DEV2 ZIP a487ef5d49b1a0df55d2b361b1cee2b256f2ebdb429c3404d47230cd3eaf6bff. Stopped for owner review (docs/FINAL_ACCEPTANCE_REPORT.md). Open: promote to trial? apply F1 to original?
