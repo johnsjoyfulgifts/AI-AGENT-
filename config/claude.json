@@ -1,0 +1,11 @@
+{
+  "_note": "Credentials are NEVER stored here. Set environment variable ANTHROPIC_API_KEY (API console key). A Claude.ai subscription is separate and is not an API credential.",
+  "api_key_env": "ANTHROPIC_API_KEY",
+  "endpoint": "https://api.anthropic.com/v1/messages",
+  "models": {"routine": "claude-sonnet-5-5", "complex": "claude-opus-5-5", "cheap": "claude-haiku-5-5"},
+  "fallback_order": ["routine", "cheap"],
+  "max_tokens": 4096,
+  "max_tool_steps": 25,
+  "daily_token_budget": 2000000,
+  "retries": 3
+}

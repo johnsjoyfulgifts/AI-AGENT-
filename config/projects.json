@@ -1,0 +1,10 @@
+{
+  "_note": "Add a new business by adding an entry here - no code change needed. Only put facts the owner has supplied.",
+  "projects": {
+    "SIMTA ASTRIX": {"aliases": ["simta", "astrix", "astrix door", "door quotation"], "workspace": "workspaces/simta-astrix", "notes": "Source project/PDFs/report not yet supplied"},
+    "WINNEX": {"aliases": ["winnex", "upvc"], "workspace": "workspaces/winnex", "notes": "UPVC profile business"},
+    "GRACE DIGITAL MINISTRY": {"aliases": ["grace", "ministry", "grace digital"], "workspace": "workspaces/grace-digital-ministry", "notes": "Drafts only; publishing needs approval"},
+    "JONAH AI OS": {"aliases": ["jonah ai os", "jonah os", "jonah"], "workspace": "workspaces/jonah-ai-os-dev", "notes": "Work on dev copies only; running trial/original untouchable"},
+    "JOHN'S JOYFUL GIFTS": {"aliases": ["john", "joyful gifts", "gifts"], "workspace": "workspaces/johns-joyful-gifts", "notes": ""}
+  }
+}

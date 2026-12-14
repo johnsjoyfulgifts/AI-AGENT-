@@ -1,0 +1,120 @@
+"""Local execution engine: sandboxed files, allow-listed commands, backups, zip, checksums, rollback."""
+import hashlib, os, re, shlex, shutil, subprocess, tarfile, time, zipfile
+from .risk import classify
+from .sandbox import AccessDenied
+
+ALLOWED_EXE = {"python", "python3", "pytest", "pip", "node", "npm", "npx", "git", "ls", "dir", "cat", "type", "echo", "pwd", "wc", "head", "tail", "grep", "tar", "unzip", "true", "false"}
+SAFE_GIT = {"status", "diff", "log", "add", "commit", "branch", "checkout", "show", "stash", "restore", "init"}
+SECRET_ENV = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH", re.I)
+
+class ApprovalRequired(Exception):
+    def __init__(self, approval_id, risks): super().__init__(f"approval {approval_id} required for {risks}"); self.approval_id = approval_id; self.risks = risks
+
+class Executor:
+    def __init__(self, sandbox, store, audit, backup_dir, actor="executor"):
+        self.sb, self.store, self.audit, self.backup_dir, self.actor = sandbox, store, audit, backup_dir, actor
+        os.makedirs(backup_dir, exist_ok=True)
+
+    def _gate(self, task_id, action, risks, approval_id):
+        if not risks: return
+        if approval_id and self.store.is_approved(approval_id, action):
+            self.audit.log(self.actor, "risky-action-approved", {"action": action, "approval": approval_id, "risks": risks}, "high"); return
+        aid = self.store.request_approval(task_id, action, risks)
+        self.audit.log(self.actor, "approval-requested", {"action": action, "approval": aid, "risks": risks}, "high")
+        raise ApprovalRequired(aid, risks)
+
+    # ---- files
+    def read(self, path, max_bytes=2_000_000):
+        p = self.sb.resolve(path)
+        with open(p, "rb") as f: data = f.read(max_bytes)
+        self.audit.log(self.actor, "read", {"path": p}); return data.decode("utf-8", "replace")
+
+    def write(self, path, text, task_id=None):
+        p = self.sb.resolve(path, write=True)
+        if os.path.exists(p): self.backup([p])           # backup before overwrite
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f: f.write(text)
+        self.audit.log(self.actor, "write", {"path": p, "sha256": self.sha256(p)}); return p
+
+    def search(self, root, needle, limit=50):
+        base = self.sb.resolve(root); hits = []
+        for d, dirs, files in os.walk(base):
+            dirs[:] = [x for x in dirs if x.lower() not in {".git", "node_modules", "__pycache__"}]
+            for fn in files:
+                try: p = self.sb.resolve(os.path.join(d, fn))
+                except AccessDenied: continue
+                if needle.lower() in fn.lower(): hits.append(p)
+                else:
+                    try:
+                        with open(p, "rb") as f:
+                            if needle.lower().encode() in f.read(500_000).lower(): hits.append(p)
+                    except OSError: pass
+                if len(hits) >= limit: return hits
+        return hits
+
+    def delete(self, path, task_id=None, approval_id=None):
+        p = self.sb.resolve(path, write=True); self._gate(task_id, f"delete:{p}", ["delete"], approval_id)
+        self.backup([p]); (shutil.rmtree if os.path.isdir(p) else os.remove)(p); self.audit.log(self.actor, "delete", {"path": p}, "high")
+
+    # ---- commands
+    def run(self, command, cwd=None, task_id=None, approval_id=None, timeout=300):
+        risks = classify(command); self._gate(task_id, f"run:{command}", risks, approval_id)
+        argv = shlex.split(command)
+        if not argv: raise ValueError("empty command")
+        exe = os.path.basename(argv[0]).lower().removesuffix(".exe")
+        if exe not in ALLOWED_EXE: raise AccessDenied(f"executable not allow-listed: {exe}")
+        if exe == "git" and (len(argv) < 2 or argv[1] not in SAFE_GIT): raise AccessDenied("git subcommand not allowed")
+        if exe in ("python", "python3") and "-c" in argv[1:2]: raise AccessDenied("inline python -c blocked; use a script file")
+        wd = self.sb.resolve(cwd or ".")
+        for a in argv[1:]:                                   # path-looking args must stay in sandbox
+            if a.startswith(("/", "~", "..")) or re.match(r"^[A-Za-z]:\\", a): self.sb.resolve(os.path.expanduser(a) if a.startswith("~") else a)
+        env = {k: v for k, v in os.environ.items() if not SECRET_ENV.search(k)}
+        t0 = time.time()
+        try: r = subprocess.run(argv, cwd=wd, capture_output=True, text=True, timeout=timeout, env=env, shell=False); code, out = r.returncode, (r.stdout + r.stderr)
+        except subprocess.TimeoutExpired: code, out = 124, "timeout"
+        self.audit.log(self.actor, "run", {"cmd": command, "cwd": wd, "code": code, "secs": round(time.time() - t0, 2)}, "medium")
+        return code, out[-20000:]
+
+    # ---- backup / zip / integrity
+    @staticmethod
+    def sha256(path):
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for c in iter(lambda: f.read(1 << 20), b""): h.update(c)
+        return h.hexdigest()
+
+    def backup(self, paths):
+        name = os.path.join(self.backup_dir, f"bk-{time.strftime('%Y%m%d-%H%M%S')}-{int(time.time()*1000)%1000:03d}.tar.gz")
+        with tarfile.open(name, "w:gz") as t:
+            for p in paths:
+                rp = self.sb.resolve(p); t.add(rp, arcname=rp.lstrip(os.sep).replace(":", ""))
+        self.audit.log(self.actor, "backup", {"archive": name, "paths": list(paths)}); return name
+
+    def rollback(self, archive, dest="/"):
+        """Restore files from a backup archive to their original absolute paths (each re-checked by sandbox)."""
+        with tarfile.open(archive) as t:
+            for m in t.getmembers():
+                if not m.isfile(): continue
+                target = self.sb.resolve(os.path.join(dest, m.name), write=True)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(target, "wb") as f: f.write(t.extractfile(m).read())
+        self.audit.log(self.actor, "rollback", {"archive": archive}, "medium")
+
+    def make_zip(self, src, out_zip):
+        s = self.sb.resolve(src); o = self.sb.resolve(out_zip, write=True)
+        with zipfile.ZipFile(o, "w", zipfile.ZIP_DEFLATED) as z:
+            for d, dirs, files in os.walk(s):
+                dirs[:] = [x for x in dirs if x not in {".git", "__pycache__"}]
+                for fn in files:
+                    fp = os.path.join(d, fn)
+                    try: self.sb.resolve(fp)
+                    except AccessDenied: continue
+                    z.write(fp, os.path.relpath(fp, s))
+        digest = self.sha256(o)
+        with open(o + ".sha256", "w") as f: f.write(f"{digest}  {os.path.basename(o)}\n")
+        self.audit.log(self.actor, "zip", {"zip": o, "sha256": digest}); return o, digest
+
+    def verify_zip(self, zip_path):
+        z = self.sb.resolve(zip_path)
+        with open(z + ".sha256") as f: want = f.read().split()[0]
+        return self.sha256(z) == want and zipfile.ZipFile(z).testzip() is None

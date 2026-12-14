@@ -1,3 +1,4 @@
 # Changelog
 
 - 2026-12-13 23:12 — v0.1.0: agent infrastructure (CLAUDE.md, 12 subagents, tools/jonah.py, memory files) + inventory sample
+- 2026-12-14 03:08 — v1.0.0-dev: jonah_core (sandbox, hash-chained audit, store, approvals, executor, 12 agents, Claude client, orchestrator, local dashboard), docs, release ZIP+sha256

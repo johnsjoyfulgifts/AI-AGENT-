@@ -14,3 +14,16 @@ Ran 8 tests in 0.006s
 OK
 ```
 
+## 2026-12-14 03:06 — v1.0 core: 53 tests (unit, integration, security, web, recovery) — FAIL
+```
+Ran 53 tests in 5.194s
+
+FAILED (errors=1)
+```
+
+## 2026-12-14 03:08 — v1.0.0-dev 53 tests x8 stable; fresh-install from release ZIP: 53 OK — PASS
+```
+
+OK
+```
+

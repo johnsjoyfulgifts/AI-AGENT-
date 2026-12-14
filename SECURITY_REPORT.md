@@ -3,3 +3,8 @@
 | Date | Severity | Finding | Status |
 |------|----------|---------|--------|
 | 2026-12-13 | info | Sample inventory uses parameterised SQL; injection test passes | closed |
+| 2026-12-14 | medium | Backup encryption not implemented (key management decision needed) | open |
+| 2026-12-14 | medium | Windows local agent: sandbox/allow-list tested on Linux only; Windows path/ACL behaviour unverified | open |
+| 2026-12-14 | low | Dashboard is HTTP on loopback only; do not expose to internet until independently reviewed (not certified) | accepted |
+| 2026-12-14 | info | Sandbox traversal/symlink/credential-file, approval tamper, CSRF, XSS escape, auth, rate-limit, SQLi tests pass | closed |
+| 2026-12-14 | low | Command allow-list is a heuristic; npm/pip/python scripts can run arbitrary code inside workspace | open |
