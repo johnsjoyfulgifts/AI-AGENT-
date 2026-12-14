@@ -12,3 +12,4 @@
 - 2026-12-14 18:10 — evidence tool: runtime dir skip rule now top-level only (backend/jonah/storage hashed); owner confirmations appended to laptop prompt; 101 tests
 - 2026-12-15 00:01 — Integration: employee_bridge built in dev copy (41 tests, live smoke PASS); dev ZIP ee7d4992...; see docs/INTEGRATION_REPORT.md
 - 2026-12-14 18:36 — docs/LAPTOP_PHASE2_PROMPT.md written (F1 dev apply, creator-authority rules, approvals bridge, dashboard panel, 4-role tests, regression, DEV2 zip, acceptance report)
+- 2026-12-15 00:42 — Phase 2 done in dev copy: F1(+F1b), creator authority, command approvals, Employee panel, live smoke; DEV2 ZIP a487ef5d...; docs/FINAL_ACCEPTANCE_REPORT.md

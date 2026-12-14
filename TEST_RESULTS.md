@@ -78,3 +78,6 @@ OK (skipped=3)
 - RC2 suite + 41 bridge tests: 201 passed / 1 skipped (baseline 160/1). Flag ON full run: 200 passed / 2 skipped / 1 deselected.
 - Live smoke (real claude -p 2.1.332, disposable workspace): PASS. This repo: 98 passed / 3 skipped. verify_cc_guard: 89 PASS / 0 FAIL / 1 NOT TESTED.
 - Originals re-hashed: 117/117 + ZIP SHA-256 identical. Dev ZIP SHA-256 ee7d4992e7adb1990a594f692a830c3c4ebdefff0b1ffa6453d38aeb1995ee0d. Details: docs/INTEGRATION_REPORT.md
+
+## 2026-12-15 Phase 2 (dev copy)
+- RC2 suite flag OFF 269p/3s; flag ON 268p/3s/1 deselected; from extracted DEV2 ZIP 269p/3s. F1 matrix red 12 failed -> green 24 passed. This repo 98p/3s; guard 89 PASS, live 96 PASS. Live bridge smoke (staff profile + blocked-command round trip) PASS. UI per role: docs/evidence/ui. Details: docs/FINAL_ACCEPTANCE_REPORT.md

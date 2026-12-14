@@ -22,3 +22,24 @@ Only existing file touched: `backend/jonah/api/app.py` (+3 lines: `maybe_registe
 - On Run, `task.created_by` becomes the runner (RC2 authority rule); the requester is kept in `task.plan.employee.requested_by` and the audit chain.
 - Audit events: `employee.submit`, `employee.run`, `employee.retry`, `employee.claude_run` (usage tokens/cost), `employee.usage_limit`. Ledger/finance rows are never put in prompts or status output.
 - Not implemented (pending): dashboard "Employee" panel (frontend is a built SPA; API is ready), converting Claude's blocked Bash commands into RC2 approvals (blocked tools are listed as warnings), API-key mode (CLI mode only).
+
+## Phase 2 rules (supersede the Phase 1 "created_by reassigned" rule)
+- `task.created_by` is never changed by submit/run/retry. Runner goes to `plan.employee.run_by` (+`run_by_role`) and audit `employee.run {requester, runner}`.
+- Tool permission is `employee.submit` (so a STAFF requester's task passes RC2's creator check); starting it needs `employee.run` (admin/owner); deciding approvals is OWNER only (wrapper on `approvals.decide` for every `employee.*` action).
+- Profile = narrower of requester and runner: `restricted` (STAFF/VIEWER) = project files + python/pytest/git status|diff only (CLI allow-list AND PreToolUse hook `JONAH_GUARD_PROFILE`); `standard` = guarded profile. No ledger data ever enters prompt/workspace.
+- Run/retry is refused (409, nothing executed) if the requester is missing/disabled, role downgraded below submit, or lost `work` access; a downgrade while waiting for approval also blocks execution (RC2 re-checks the creator).
+
+| Requester | Runner | Profile | created_by after | Result |
+|---|---|---|---|---|
+| STAFF | MANAGER(admin) | restricted | STAFF | runs, owner approval needed |
+| STAFF | OWNER | restricted | STAFF | runs, owner approval needed |
+| MANAGER | MANAGER / OWNER | standard | MANAGER | runs, owner approval needed |
+| OWNER | OWNER / MANAGER | standard | OWNER | runs, owner approval needed |
+| VIEWER | any | - | - | cannot submit (403) |
+| any | STAFF / VIEWER | - | - | cannot run (403) |
+| requester lost access / disabled / downgraded | any | - | - | 409, nothing runs |
+
+## Blocked-command approvals
+Non-final Bash denials that are not on the hard deny-list/risky classes create one RC2 `Approval` (`employee.allow_command`, args `{task_id, command}`, args_hash via RC2) per exact command; never re-asked on the same task; OWNER-only; edited args are refused; forged status/decider rows are ignored; the approval is consumed (status `used`) before the run and only that exact `Bash(command)` is added for that task. Approval -> task auto-retried (still needs the normal owner approval of the main step).
+## Dashboard
+`frontend/src/pages/employee.tsx`, nav entry gated by permission `employee.view` (exists only when the flag is on). Server enforces everything; text is rendered as escaped React text.
