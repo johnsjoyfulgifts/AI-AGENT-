@@ -68,3 +68,8 @@ OK (skipped=3)
 OK (skipped=3)
 ```
 
+
+## 2026-12-14 laptop baseline (before any integration change)
+- RC2 0.9.0 dev copy (`C:\Users\JONAH\JONAH-DEV\rc2-integration`, own venv): **160 passed, 1 skipped** in 89s = matches audit, no difference.
+- This repo (`tests/`, run with RC2 venv pytest): **97 passed, 3 skipped**.
+- `tools/verify_cc_guard.py`: **89 PASS, 0 FAIL, 1 NOT TESTED** (live item, needs --live).

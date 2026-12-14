@@ -1,0 +1,124 @@
+{
+  "folder": "C:\\Users\\JONAH\\JONAH AI OS",
+  "folder_files_hashed": 114,
+  "folder_excluded": {
+    "dirs": [
+      "backend/.venv",
+      "backend/jonah/__pycache__",
+      "backend/jonah/api/__pycache__",
+      "backend/jonah/backup/__pycache__",
+      "backend/jonah/documents/__pycache__",
+      "backend/jonah/engine/__pycache__",
+      "backend/jonah/storage",
+      "backend/jonah/tools/__pycache__",
+      "backend/migrations/__pycache__",
+      "backend/migrations/versions/__pycache__",
+      "data",
+      "dev",
+      "frontend/node_modules"
+    ],
+    "files_by_name": 2
+  },
+  "unreadable": [],
+  "folder_authoritative_version_declarations": [
+    [
+      "VERSION",
+      "0.9.0 (release candidate - not production accepted)"
+    ],
+    [
+      "backend/jonah/__init__.py",
+      "0.9.0"
+    ],
+    [
+      "frontend/package.json",
+      "0.9.0"
+    ]
+  ],
+  "folder_version_mentions": {
+    "0.9.0": [
+      "README.md",
+      "VERSION",
+      "backend/jonah/__init__.py",
+      "docs/12_QA_REPORT.md",
+      "docs/13_KNOWN_LIMITATIONS.md",
+      "docs/14_RELEASE_NOTES.md"
+    ],
+    "0.0.1": [
+      "docs/07_CONFIGURATION_AND_AGENTS.md"
+    ]
+  },
+  "folder_manifest_checks": [
+    {
+      "manifest": "release/JONAH_AI_OS_FINAL.zip.sha256",
+      "match": 1,
+      "MISMATCH": 0,
+      "not_found": 0
+    }
+  ],
+  "zips": [
+    {
+      "zip": "C:\\Users\\JONAH\\JONAH AI OS\\release\\JONAH_AI_OS_FINAL.zip",
+      "zip_sha256": "b13a47c3b2776e03105b9dc62d3d9a99c007c60e051c7f0c37c239654900ad62",
+      "sidecar_sha256_check": {
+        "file": "C:\\Users\\JONAH\\JONAH AI OS\\release\\JONAH_AI_OS_FINAL.zip.sha256",
+        "declared": "b13a47c3b2776e03105b9dc62d3d9a99c007c60e051c7f0c37c239654900ad62",
+        "actual_matches": true
+      },
+      "zip_files_hashed": 109,
+      "stripped_top_dir": "JONAH_AI_OS_FINAL/",
+      "authoritative_version_declarations": [
+        [
+          "VERSION",
+          "0.9.0 (release candidate - not production accepted)"
+        ],
+        [
+          "frontend/package.json",
+          "0.9.0"
+        ],
+        [
+          "backend/jonah/__init__.py",
+          "0.9.0"
+        ]
+      ],
+      "version_mentions": {
+        "0.9.0": [
+          "README.md",
+          "VERSION",
+          "backend/jonah/__init__.py",
+          "docs/12_QA_REPORT.md",
+          "docs/13_KNOWN_LIMITATIONS.md",
+          "docs/14_RELEASE_NOTES.md"
+        ],
+        "0.0.1": [
+          "docs/07_CONFIGURATION_AND_AGENTS.md"
+        ]
+      },
+      "manifest_checks": [
+        {
+          "manifest": "MANIFEST.sha256",
+          "match": 106,
+          "MISMATCH": 0,
+          "not_found": 6
+        }
+      ],
+      "compare_to_folder": {
+        "identical_files": 108,
+        "differing": 0,
+        "only_in_folder": 6,
+        "only_in_zip": 1,
+        "differing_sample": [],
+        "only_in_folder_sample": [
+          ".claude/launch.json",
+          "config/local_notes.json",
+          "docs/local/DISCOVERY_REPORT.md",
+          "release/JONAH_AI_OS_FINAL.zip",
+          "release/JONAH_AI_OS_FINAL.zip.sha256",
+          "scripts/ui_check_env.py"
+        ],
+        "only_in_zip_sample": [
+          "MANIFEST.sha256"
+        ]
+      }
+    }
+  ]
+}

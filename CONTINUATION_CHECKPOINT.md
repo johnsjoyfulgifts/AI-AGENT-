@@ -1,7 +1,7 @@
 # Continuation Checkpoint
 
-- Saved: 2026-12-14 17:36
-- Task: RC2 integration on dev copy
-- Done: Version-evidence tool + laptop integration prompt ready (cloud)
-- Next (exact stopping point): LAPTOP: git pull; in Claude Code run /resume then 'Read docs/LAPTOP_INTEGRATION_PROMPT.md and execute it'
-- Blockers/approvals: Needs laptop session (RC2 not reachable from cloud); F1 patch NOT applied by owner decision
+- Saved: 2026-12-14 23:25
+- Task: -
+- Done: Steps 1-3 done: version=0.9.0 (folder==ZIP), verified dev copy rc2-integration (117 hashes OK), baseline 160p/1s RC2, 97p/3s repo, guard 89 PASS
+- Next (exact stopping point): Step 4: read real RC2 schema/API (models.py, api/work.py, engine/approvals.py, bridge.py, deps.py), write docs/INTEGRATION_SPEC.md, then TDD employee_bridge in dev copy
+- Blockers/approvals: none
