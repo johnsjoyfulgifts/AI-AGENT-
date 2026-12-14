@@ -1,5 +1,7 @@
 import json, os, shutil, sys, tempfile, threading, unittest, urllib.request, urllib.error
 
+def rdb(p):
+    with open(p, "rb") as f: return f.read()
 def wr(p, s='', mode='w'):
     with open(p, mode, **({} if 'b' in mode else {'encoding': 'utf-8'})) as f: f.write(s)
 def rd(p):
@@ -239,14 +241,14 @@ class TestCrypto(Base):
         p = os.path.join(self.ws, "secret.txt"); wr(p, "ரகசியம் data")
         enc = self.ex.backup_encrypted(["secret.txt"]); self.assertTrue(enc.endswith(".enc"))
         self.assertFalse([f for f in os.listdir(self.ex.backup_dir) if f.endswith(".tar.gz")])    # no plaintext left
-        self.assertNotIn(b"data", open(enc, "rb").read())
+        self.assertNotIn(b"data", rdb(enc))
         wr(p, "changed"); self.ex.rollback_encrypted(enc); self.assertEqual(rd(p), "ரகசியம் data")
     def test_wrong_passphrase_and_tamper(self):
         wr(os.path.join(self.ws, "a.txt"), "x"); enc = self.ex.backup_encrypted(["a.txt"])
         os.environ["JONAH_BACKUP_PASSPHRASE"] = "a different long passphrase"
         with self.assertRaises(ValueError): self.ex.rollback_encrypted(enc)
         os.environ["JONAH_BACKUP_PASSPHRASE"] = "correct horse battery staple"
-        b = bytearray(open(enc, "rb").read()); b[-1] ^= 1; wr(enc, bytes(b), "wb")
+        b = bytearray(rdb(enc)); b[-1] ^= 1; wr(enc, bytes(b), "wb")
         with self.assertRaises(ValueError): self.ex.rollback_encrypted(enc)
     def test_missing_or_short_passphrase_refused(self):
         from jonah_core.crypto import CryptoUnavailable
@@ -327,10 +329,24 @@ class TestClaudeCodeBackend(Base):
         self.assertIn("Bash(python gen.py --x)", [c for c in self.calls[-1][0]])      # exact pattern re-allowed, not a wildcard
         self.assertNotIn("Bash(python gen.py --x)", self.calls[0][0])
     def test_denied_approval_does_not_loop(self):
-        o = self.ctx["orch"]; o.submit("WINNEX inventory system build pannu"); den = {"tool_name": "Bash", "tool_input": {"command": "rm -rf x"}}
+        o = self.ctx["orch"]; o.submit("WINNEX inventory system build pannu"); den = {"tool_name": "Bash", "tool_input": {"command": "pandoc a.md -o a.docx"}}
         self.script += [self.ok("x", [den])] + [self.ok()] * 10; o.run_all(); aid = self.store.summary()["pending_approvals"][0]["id"]; self.store.decide(aid, False)
         self.script += [self.ok("x", [den])] + [self.ok()] * 10; o.run_all()
         self.assertEqual(self.store.db.execute("SELECT COUNT(*) FROM approvals").fetchone()[0], 1)    # not re-requested
+    def test_risky_command_never_gets_an_approval_in_cc_mode(self):
+        o = self.ctx["orch"]; o.submit("WINNEX inventory system build pannu")
+        self.script += [self.ok("x", [{"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}}])] + [self.ok()] * 10; o.run_all()
+        self.assertEqual(self.store.summary()["pending_approvals"], [])
+    def test_selfcheck_refuses_when_hook_cannot_run(self):
+        self.cb._SELFCHECK_OK.clear(); real = self.cb.hook_settings
+        self.cb.hook_settings = lambda: json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": '"/nonexistent/python" "/x/guard.py"'}]}]}})
+        try:
+            with self.assertRaises(ClaudeUnavailable): self.cc.run("p", self.ws)
+            self.assertEqual(self.calls, [])                       # CLI never started
+        finally: self.cb.hook_settings = real; self.cb._SELFCHECK_OK.clear()
+    def test_scoped_allow_rules(self):
+        for bare in ("Read", "Write", "Edit"): self.assertNotIn(bare, self.cb.ALLOW)
+        self.assertIn("Write(./**)", self.cb.ALLOW)
     def test_auto_prefers_api_when_key(self):
         os.environ["ANTHROPIC_API_KEY"] = "k"
         try: self.assertEqual(self.ctx["orch"].backend(), "api")
@@ -363,6 +379,11 @@ class TestCCGuard(Base):
         self.assertFalse(self.run_guard("Bash", {"command": "python run.py"}))
         for c in ["rm -rf x", "curl http://x", "python run.py > /tmp/o", "echo a; rm b", "python -c 'x'", "git push origin main", "cat ../../etc/passwd", "powershell ls", "ls $(whoami)"]:
             self.assertTrue(self.run_guard("Bash", {"command": c}), c)
+    def test_bash_path_args_vetted(self):                           # regression: 'cat .env' etc. used to pass
+        wr(os.path.join(self.ws, ".env"), "S=1"); wr(os.path.join(self.ws, "notes.txt"), "x")
+        for c in ["cat .env", "cat sub/../.env", "cat $HOME/x", "cat *", "head -1 .env.", "cat .ENV", "cat --file=.env", "cat /etc/passwd", "cat ../x"]:
+            self.assertTrue(self.run_guard("Bash", {"command": c}), c)
+        for c in ["cat notes.txt", "git status"]: self.assertFalse(self.run_guard("Bash", {"command": c}), c)
     def test_approved_exact_command_only(self):
         self.assertFalse(self.run_guard("Bash", {"command": "rm -rf build"}, approved=["rm -rf build"]))
         self.assertTrue(self.run_guard("Bash", {"command": "rm -rf build2"}, approved=["rm -rf build"]))

@@ -4,9 +4,36 @@ from .risk import classify
 from . import crypto
 from .sandbox import AccessDenied
 
-ALLOWED_EXE = {"python", "python3", "pytest", "pip", "node", "npm", "npx", "git", "ls", "dir", "cat", "type", "echo", "pwd", "wc", "head", "tail", "grep", "tar", "unzip", "true", "false"}
+ALLOWED_EXE = {"python", "python3", "pytest", "pip", "node", "npm", "git", "ls", "dir", "cat", "type", "echo", "pwd", "wc", "head", "tail", "grep", "tar", "unzip", "true", "false"}
+SAFE_SUB = {"pip": {"list", "show", "freeze", "check", "--version"}, "npm": {"test", "run", "ls", "list", "--version", "view"}}   # no install/publish/exec (remote code)
 SAFE_GIT = {"status", "diff", "log", "add", "commit", "branch", "checkout", "show", "stash", "restore", "init"}
 SECRET_ENV = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH", re.I)
+
+SHELL_META = re.compile(r"[;&|<>`\n*?\[\]{}$%]|\$\(")     # chaining, redirection, expansion, globs: all denied
+
+def vet_command(command, sb, cwd):
+    """Shared by API-mode executor and the Claude Code guard. Returns argv or raises AccessDenied. Every non-flag argument that could be a
+    path (contains a separator/dot/colon, starts with ~, or exists relative to cwd) is resolved through the sandbox against cwd."""
+    if SHELL_META.search(command): raise AccessDenied("shell chaining/redirection/expansion/glob characters not allowed")
+    argv = shlex.split(command, posix=(os.name != "nt"))
+    argv = [a[1:-1] if len(a) > 1 and a[0] == a[-1] and a[0] in "\"'" else a for a in argv]
+    if not argv: raise ValueError("empty command")
+    for a in argv[1:]:
+        cand = a.split("=", 1)[1] if a.startswith("-") and "=" in a else (None if a.startswith("-") else a)
+        if not cand: continue
+        pathish = any(c in cand for c in "/\\.:") or cand.startswith("~") or os.path.exists(os.path.join(cwd, cand))
+        if pathish: sb.resolve(os.path.expanduser(cand) if cand.startswith("~") else (cand if os.path.isabs(cand) else os.path.join(cwd, cand)))
+    return argv
+
+def exe_problem(argv):
+    """Reason string if the executable/subcommand is not allowed, else None. Shared by executor and Claude Code guard."""
+    exe = os.path.basename(argv[0]).lower().removesuffix(".exe")
+    if exe not in ALLOWED_EXE: return f"executable not allow-listed: {exe}"
+    if exe == "git" and (len(argv) < 2 or argv[1] not in SAFE_GIT): return "git subcommand not allowed"
+    if exe in SAFE_SUB and (len(argv) < 2 or argv[1] not in SAFE_SUB[exe]): return f"{exe} subcommand not allowed (install/exec/publish blocked)"
+    if exe in ("python", "python3") and "-c" in argv[1:2]: return "inline python blocked"
+    if exe in ("python", "python3") and "-m" in argv[1:2] and len(argv) > 2 and argv[2] in ("pip", "ensurepip"): return "pip via python -m blocked"
+    return None
 
 class ApprovalRequired(Exception):
     def __init__(self, approval_id, risks): super().__init__(f"approval {approval_id} required for {risks}"); self.approval_id = approval_id; self.risks = risks
@@ -60,19 +87,14 @@ class Executor:
     # ---- commands
     def run(self, command, cwd=None, task_id=None, approval_id=None, timeout=300):
         risks = classify(command); self._gate(task_id, f"run:{command}", risks, approval_id)
-        argv = shlex.split(command, posix=(os.name != "nt"))
-        argv = [a[1:-1] if len(a) > 1 and a[0] == a[-1] and a[0] in "\"'" else a for a in argv]
-        if not argv: raise ValueError("empty command")
-        exe = os.path.basename(argv[0]).lower().removesuffix(".exe")
-        if exe not in ALLOWED_EXE: raise AccessDenied(f"executable not allow-listed: {exe}")
-        if exe == "git" and (len(argv) < 2 or argv[1] not in SAFE_GIT): raise AccessDenied("git subcommand not allowed")
-        if exe in ("python", "python3") and "-c" in argv[1:2]: raise AccessDenied("inline python -c blocked; use a script file")
         wd = self.sb.resolve(cwd or ".")
+        argv = vet_command(command, self.sb, wd)
+        exe = os.path.basename(argv[0]).lower().removesuffix(".exe")
+        prob = exe_problem(argv)
+        if prob: raise AccessDenied(prob)
         if exe == "echo": self.audit.log(self.actor, "run", {"cmd": command, "cwd": wd, "code": 0}, "low"); return 0, " ".join(argv[1:]) + "\n"   # builtin on Windows
         if exe in ("python", "python3", "pytest", "pip"):               # no 'python3' on Windows; always use this interpreter
             argv = [sys.executable] + (["-m", exe] if exe in ("pytest", "pip") else []) + argv[1:]
-        for a in argv[1:]:                                   # path-looking args must stay in sandbox
-            if a.startswith(("/", "~", "..")) or re.match(r"^[A-Za-z]:\\", a): self.sb.resolve(os.path.expanduser(a) if a.startswith("~") else a)
         env = {k: v for k, v in os.environ.items() if not SECRET_ENV.search(k)}
         t0 = time.time()
         try: r = subprocess.run(argv, cwd=wd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env, shell=False); code, out = r.returncode, (r.stdout + r.stderr)

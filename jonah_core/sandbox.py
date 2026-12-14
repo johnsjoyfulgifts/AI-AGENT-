@@ -30,10 +30,11 @@ class Sandbox:
         parts = [x.lower() for x in rel.split(os.sep) if x not in (".", "")]
         if any(d in parts for d in DENY_DIRS if not (allow_git and d == ".git")):
             raise AccessDenied(f"protected directory: {path}")
+        parts = [x.rstrip(". ") or x for x in parts]
         for part in parts:                                    # Windows: alternate data streams, device names
             if ":" in part: raise AccessDenied(f"stream/drive syntax not allowed: {path}")
             if part.split(".")[0].rstrip(" ") in WIN_RESERVED: raise AccessDenied(f"reserved device name: {path}")
-        name = os.path.basename(rp).lower()
+        name = os.path.basename(rp).lower().rstrip(". ")          # Windows ignores trailing dots/spaces (".env." opens ".env")
         if any(fnmatch.fnmatch(name, pat) for pat in DENY_NAMES):
             raise AccessDenied(f"credential-like file blocked: {name}")
         if write and any(self._inside(rp, r) for r in self.read_only):

@@ -56,3 +56,9 @@ OK (skipped=3)
 - Full RC2 suite on fixed copy: 163 passed, 1 skipped (was 160/1). This repo: 56 tests OK (1 skipped).
 
 ## 2026-12-14 09:55 — WINDOWS (owner laptop) after rebase onto rc1-core: 71 tests OK, 1 skipped — PASS
+## 2026-12-14 16:31 — rc3-core: 92 unit OK, 0 ResourceWarnings; verify_cc_guard live Linux 90 PASS/0 FAIL/6 NOT TESTED (Windows-only) — PASS
+```
+
+OK (skipped=3)
+```
+

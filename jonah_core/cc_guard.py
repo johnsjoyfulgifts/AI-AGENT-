@@ -4,7 +4,7 @@ import json, os, re, shlex, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from jonah_core.sandbox import Sandbox, AccessDenied
 from jonah_core.risk import classify
-from jonah_core.executor import ALLOWED_EXE, SAFE_GIT
+from jonah_core.executor import vet_command, exe_problem
 
 FILE_TOOLS = {"Read": ("file_path", False), "Edit": ("file_path", True), "Write": ("file_path", True), "NotebookEdit": ("notebook_path", True),
               "Glob": ("path", False), "Grep": ("path", False), "MultiEdit": ("file_path", True)}
@@ -23,13 +23,9 @@ def decide(tool, inp, cwd, sb, approved):
         if cmd in approved: return True, "", False
         risks = classify(cmd)
         if risks: return False, f"risky: {risks}", True
-        if META.search(cmd): return False, "shell chaining/redirection not allowed", True
-        argv = shlex.split(cmd, posix=(os.name != "nt")); exe = os.path.basename(argv[0]).lower().removesuffix(".exe") if argv else ""
-        if exe not in ALLOWED_EXE: return False, f"executable not allow-listed: {exe}", True
-        if exe == "git" and (len(argv) < 2 or argv[1] not in SAFE_GIT): return False, "git subcommand not allowed", True
-        if exe in ("python", "python3") and "-c" in argv[1:2]: return False, "inline python blocked", True
-        for a in argv[1:]:
-            if a.startswith(("/", "~", "..")) or re.match(r"^[A-Za-z]:[\\/]", a): sb.resolve(os.path.expanduser(a) if a.startswith("~") else a)
+        argv = vet_command(cmd, sb, cwd)                    # raises AccessDenied (meta chars, any path argument outside sandbox / credential file)
+        prob = exe_problem(argv)
+        if prob: return False, prob, True
         return True, "", False
     return False, f"tool not permitted: {tool}", False
 

@@ -15,3 +15,7 @@
 
 ## 2026-12-14 RC2 finding F1 (Medium, latent) - FIXED in working copy
 Finance API (list/void/verify/add entry, budgets get/put) ignored project isolation for roles below admin. Fix: project_access checks + visible-project filter, 404 for out-of-scope. Patch: patches/rc2_F1_finance_project_isolation.patch. Original RC2 NOT modified; applying to RC2 needs owner approval.
+| 2026-12-14 | high | FOUND+FIXED: Bash path args unvetted (cat .env / ../ / $HOME / globs bypassed guard) | fixed |
+| 2026-12-14 | high | FOUND+FIXED: hook interpreter missing => claude -p FAILS OPEN (live-proven). Self-check + cwd-scoped allow rules | fixed |
+| 2026-12-14 | medium | FOUND+FIXED: pip/npm install, npx allowed in guard and API executor | fixed |
+| 2026-12-14 | medium | Windows run of tools/verify_cc_guard.py not yet done (ADS, UNC, junction, Git Bash hook quoting = NOT TESTED on Linux) | open |

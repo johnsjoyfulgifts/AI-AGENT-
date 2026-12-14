@@ -10,3 +10,16 @@ Requires: Claude Code installed and signed in once (`claude`). Uses your Claude 
 - Weaker than API mode: an allowed `python script.py` can do anything Python can with your user rights. Keep project folders separate and review scripts the agent writes.
 - If the hook fails to load, tools would not be guarded: run the live confinement test after every Claude Code update. **Unverified on Windows until you run it there.**
 - Plan terms/limits apply; for heavy unattended use check Anthropic's current terms. Do not share your login with others.
+
+## Windows verification (run on your laptop; disposable temp folders only)
+```powershell
+python tools\verify_cc_guard.py            # deterministic guard checks, no model calls
+python tools\verify_cc_guard.py --live     # + real `claude -p` end-to-end (a few model calls from your plan)
+```
+Writes `docs\verification\CC_GUARD_Windows_<date>[_live].md` with PASS / FAIL / NOT TESTED + evidence per check. Linux results are in `docs/verification/CC_GUARD_Linux_*`.
+## Fixes made during this verification (2026-12-14)
+- Bash path arguments were not vetted (`cat .env`, `cat a/../.env`, `cat $HOME/x`, `cat *` passed) -> shared `vet_command` now resolves every path-like argument through the sandbox, blocks `$ % * ? [ ] { }` and chaining.
+- Missing/broken hook interpreter FAILED OPEN (live-proven) -> pre-run `guard_selfcheck()` refuses to start the CLI, and file-tool allow rules are now cwd-scoped (`Write(./**)`), so even a dead hook cannot write outside.
+- `pip install`, `npm install`, `npx`, `python -m pip` were allowed -> restricted to read-only subcommands (guard + API-mode executor).
+- Trailing dot/space names (`.env.`) now match the credential denylist.
+- Risky command classes (rm, curl, git push...) can no longer even be requested for approval in CLI mode.

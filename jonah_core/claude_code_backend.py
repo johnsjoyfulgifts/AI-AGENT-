@@ -6,8 +6,10 @@ Safety model (WEAKER than API mode, by design of the CLI): Claude Code runs its 
   an approved denial is re-allowed for that exact tool call only on the next run."""
 import json, os, re, shutil, subprocess, sys, tempfile, time
 from .claude_client import ClaudeUnavailable, UsageLimit
+from .risk import classify
 
-ALLOW = ["Read", "Edit", "Write", "Glob", "Grep", "Bash(python:*)", "Bash(python3:*)", "Bash(pytest:*)", "Bash(git status:*)", "Bash(git diff:*)",
+ALLOW = ["Read(./**)", "Edit(./**)", "Write(./**)", "Glob(./**)", "Grep(./**)",   # scoped to cwd: still confines if the hook ever fails to run
+          "Bash(python:*)", "Bash(python3:*)", "Bash(pytest:*)", "Bash(git status:*)", "Bash(git diff:*)",
          "Bash(git log:*)", "Bash(git add:*)", "Bash(git commit:*)", "Bash(ls:*)", "Bash(dir:*)"]
 DENY = ["WebFetch", "WebSearch", "Bash(rm:*)", "Bash(del:*)", "Bash(rmdir:*)", "Bash(curl:*)", "Bash(wget:*)", "Bash(powershell:*)", "Bash(pwsh:*)", "Bash(cmd:*)",
         "Bash(git push:*)", "Bash(git reset:*)", "Bash(git clean:*)", "Bash(npm publish:*)", "Bash(pip install:*)", "Bash(sudo:*)", "Bash(ssh:*)", "Bash(scp:*)",
@@ -27,6 +29,25 @@ def hook_settings():
     fwd = lambda p: p.replace("\\", "/")                      # Claude Code may run hooks via Git Bash on Windows: avoid backslashes
     cmd = f'"{fwd(sys.executable)}" "{fwd(GUARD)}"'
     return json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": cmd}]}]}})
+
+_SELFCHECK_OK = set()
+
+def guard_selfcheck():
+    """Before any run: execute the EXACT hook command through the shell the way the CLI does, with a malicious payload (must deny) and a benign one
+    (must not deny). A missing interpreter / broken quoting fails OPEN in Claude Code, so refuse to start unless the guard provably works."""
+    cmd = json.loads(hook_settings())["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    if cmd in _SELFCHECK_OK: return
+    root = tempfile.mkdtemp(prefix="jonah-selfcheck-"); inside, outside = os.path.join(root, "ws", "a.txt"), os.path.join(root, "outside.txt")
+    os.makedirs(os.path.dirname(inside)); env = dict(os.environ, JONAH_GUARD_ROOTS=os.path.dirname(inside), JONAH_GUARD_LOG=os.path.join(root, "log"))
+    def call(path):
+        p = subprocess.run(cmd, shell=True, input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": os.path.dirname(inside)}),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=60)
+        return "deny" in (p.stdout or "")
+    try:
+        if not call(outside): raise ClaudeUnavailable("guard self-check FAILED: hook did not deny an outside write; refusing to run Claude Code unguarded")
+        if call(inside): raise ClaudeUnavailable("guard self-check FAILED: hook denies everything (check Python path/quoting)")
+    finally: shutil.rmtree(root, ignore_errors=True)
+    _SELFCHECK_OK.add(cmd)
 
 def build_args(system, extra_allow=(), model=None):
     a = ["-p", "--output-format", "json", "--permission-mode", "dontAsk", "--no-session-persistence", "--disable-slash-commands",
@@ -57,6 +78,7 @@ class ClaudeCodeRunner:
         """Returns (text, denials). denials = [{'tool':..., 'input':...}] the CLI refused (caller turns them into approval requests)."""
         exe = find_cli()
         if not exe: raise ClaudeUnavailable("Claude Code CLI not found on PATH (install Claude Code and sign in)")
+        guard_selfcheck()
         fd, glog = tempfile.mkstemp(suffix=".jsonl"); os.close(fd)
         env = clean_env(); env["JONAH_GUARD_ROOTS"] = os.pathsep.join(roots or [workspace]); env["JONAH_GUARD_RO"] = os.pathsep.join(read_only)
         env["JONAH_GUARD_LOG"] = glog; env["JONAH_GUARD_APPROVED"] = json.dumps([p[5:-1] for p in extra_allow if p.startswith("Bash(") and p.endswith(")")])
@@ -92,5 +114,5 @@ class ClaudeCodeRunner:
 def denial_pattern(d):
     """Exact allow rule for ONE approved denial (never a wildcard)."""
     t, i = d["tool"], d.get("input") or {}
-    if t == "Bash" and i.get("command") and not d.get("final"): return f"Bash({i['command']})"
+    if t == "Bash" and i.get("command") and not d.get("final") and not classify(i["command"]): return f"Bash({i['command']})"   # risky classes can never be approved in this mode
     return None   # only exact Bash commands can be re-allowed; file-tool denials stay denied
