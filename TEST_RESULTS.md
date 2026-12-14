@@ -62,3 +62,9 @@ OK (skipped=3)
 OK (skipped=3)
 ```
 
+## 2026-12-14 17:33 — rc4 Linux 93 unit OK. WINDOWS (owner laptop): guard 89 PASS/0 FAIL, live 96 PASS/0 FAIL/0 NOT TESTED — PASS
+```
+
+OK (skipped=3)
+```
+

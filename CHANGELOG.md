@@ -7,3 +7,4 @@
 - 2026-12-14 04:57 — claude -p backend (claude_code_backend.py, cc_guard.py), backend=auto, approvals for denied Bash, docs/CLAUDE_CODE_MODE.md; live CLI confinement verified on Linux
 - 2026-12-14 16:30 — CC guard hardening + tools/verify_cc_guard.py (90 PASS Linux live), 2 ResourceWarnings fixed, 92 unit tests
 - 2026-12-14 17:25 — rc4-core: drive-relative path denial, exe-reason ordering, verify script uses real Git Bash only + quiet output, +1 unit test (93)
+- 2026-12-14 17:33 — Windows verification of claude -p guard complete (rc4): reports added by owner commit a00d0f6

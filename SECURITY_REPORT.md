@@ -21,3 +21,5 @@ Finance API (list/void/verify/add entry, budgets get/put) ignored project isolat
 | 2026-12-14 | medium | Windows run of tools/verify_cc_guard.py not yet done (ADS, UNC, junction, Git Bash hook quoting = NOT TESTED on Linux) | open |
 | 2026-12-14 | medium | FOUND ON WINDOWS+FIXED: drive-relative path (C:x.txt) allowed by guard; now denied on Windows (sandbox, vet_command, guard) | fixed |
 | 2026-12-14 | info | Windows verify run #1: 13 PASS / 76 FAIL: 75 caused by test harness using WSL bash.exe (System32) as 'git-bash' (no distro); default-shell verdicts all correct except C:x.txt. Harness fixed (Git for Windows bash only) | closed |
+| 2026-12-14 | info | Windows verification of claude -p guard (rc4): 89 PASS guard (cmd.exe + Git Bash), 96 PASS live, 0 FAIL, 0 NOT TESTED. Evidence: docs/verification/CC_GUARD_Windows_2026-12-14*.md | closed |
+| 2026-12-14 | medium | Windows run of tools/verify_cc_guard.py not yet done (ADS, UNC, junction, Git Bash hook quoting = NOT TESTED on Linux) | closed-see-above |
