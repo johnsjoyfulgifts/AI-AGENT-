@@ -12,3 +12,6 @@
 | 2026-12-14 | low | Scheduler runs unattended but cannot approve; risky actions still queue for owner approval | accepted |
 | 2026-12-14 | high | FOUND+FIXED: bare Read/Write allow rules let claude -p write outside workspace and read .env (live test). Fix: PreToolUse sandbox guard hook, fail-closed; live confinement test added | fixed |
 | 2026-12-14 | medium | Claude Code mode weaker than API mode: allowed python scripts run with user rights; Windows hook behaviour unverified | open |
+
+## 2026-12-14 RC2 finding F1 (Medium, latent) - FIXED in working copy
+Finance API (list/void/verify/add entry, budgets get/put) ignored project isolation for roles below admin. Fix: project_access checks + visible-project filter, 404 for out-of-scope. Patch: patches/rc2_F1_finance_project_isolation.patch. Original RC2 NOT modified; applying to RC2 needs owner approval.
