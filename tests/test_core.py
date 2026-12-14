@@ -1,4 +1,10 @@
 import json, os, shutil, sys, tempfile, threading, unittest, urllib.request, urllib.error
+
+def wr(p, s='', mode='w'):
+    with open(p, mode, **({} if 'b' in mode else {'encoding': 'utf-8'})) as f: f.write(s)
+def rd(p):
+    with open(p, encoding='utf-8') as f: return f.read()
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from jonah_core.sandbox import Sandbox, AccessDenied
 from jonah_core.audit import AuditLog
@@ -15,21 +21,36 @@ class Base(unittest.TestCase):
         self.orig = os.path.join(self.d, "orig"); os.makedirs(self.orig)
         self.ctx = app.build(self.d, roots=[self.ws, self.orig], read_only=[self.orig])
         self.ex = self.ctx["executor"]; self.store = self.ctx["store"]
-    def tearDown(self): shutil.rmtree(self.d, ignore_errors=True)
+    def tearDown(self): self.store.close(); shutil.rmtree(self.d, ignore_errors=True)
 
 class TestSandbox(Base):
+    def test_root_inside_appdata_dir_allowed_but_subdir_blocked(self):   # Windows regression: temp/user dirs live under AppData
+        root = os.path.join(self.d, "AppData", "Local", "proj"); os.makedirs(os.path.join(root, ".ssh"))
+        sb = Sandbox([root]); wr(os.path.join(root, "ok.txt"), "x"); sb.resolve("ok.txt")
+        with self.assertRaises(AccessDenied): sb.resolve(".ssh/k")
+        with self.assertRaises(AccessDenied): sb.resolve("f.txt:stream")
+        with self.assertRaises(AccessDenied): sb.resolve("NUL.txt")
+    def test_case_insensitive_roots_on_windows(self):
+        if os.name != "nt": self.skipTest("Windows only")
+        sb = Sandbox([self.ws]); sb.resolve(self.ws.upper() + "\\x.txt")
+    def test_dir_backup_rollback(self):
+        os.makedirs(os.path.join(self.ws, "d", "sub")); wr(os.path.join(self.ws, "d", "sub", "a.txt"), "orig")
+        bk = self.ex.backup(["d"]); wr(os.path.join(self.ws, "d", "sub", "a.txt"), "changed"); self.ex.rollback(bk)
+        self.assertEqual(rd(os.path.join(self.ws, "d", "sub", "a.txt")), "orig")
+
     def test_traversal_blocked(self):
         for p in ["../etc/passwd", "/etc/passwd", self.ws + "/../outside.txt"]:
             with self.assertRaises(AccessDenied): self.ex.read(p)
     def test_symlink_escape_blocked(self):
-        os.symlink("/etc", os.path.join(self.ws, "lnk"))
-        with self.assertRaises(AccessDenied): self.ex.read("lnk/passwd")
+        try: os.symlink(os.path.dirname(self.d), os.path.join(self.ws, "lnk"), target_is_directory=True)
+        except OSError: self.skipTest("symlink needs privilege on this Windows account")
+        with self.assertRaises(AccessDenied): self.ex.read("lnk/anything")
     def test_credential_files_blocked(self):
         for n in [".env", "id_rsa", "my_passwords.txt", "server.pem"]:
-            open(os.path.join(self.ws, n), "w").close()
+            wr(os.path.join(self.ws, n))
             with self.assertRaises(AccessDenied): self.ex.read(n)
     def test_original_readonly(self):
-        open(os.path.join(self.orig, "a.txt"), "w").write("x")
+        wr(os.path.join(self.orig, "a.txt"), "x")
         self.assertEqual(self.ex.read(os.path.join(self.orig, "a.txt")), "x")
         with self.assertRaises(AccessDenied): self.ex.write(os.path.join(self.orig, "a.txt"), "y")
         with self.assertRaises(AccessDenied): self.ex.delete(os.path.join(self.orig, "a.txt"))
@@ -40,17 +61,17 @@ class TestExec(Base):
     def test_write_backup_rollback(self):
         p = self.ex.write("f.txt", "v1"); self.ex.write("f.txt", "v2")
         bk = sorted(os.listdir(self.ex.backup_dir))[-1]
-        self.ex.rollback(os.path.join(self.ex.backup_dir, bk)); self.assertEqual(open(p).read(), "v1")
+        self.ex.rollback(os.path.join(self.ex.backup_dir, bk)); self.assertEqual(rd(p), "v1")
     def test_run_allowlist(self):
         self.assertEqual(self.ex.run("echo hi")[0], 0)
-        for c in ["curl http://x", "powershell ls", "python3 -c 'print(1)'", "git push origin x", "cat /etc/passwd"]:
+        for c in ["curl http://x", "powershell ls", "python -c 'print(1)'", "git push origin x", "cat /etc/passwd"]:
             with self.assertRaises((AccessDenied, ApprovalRequired)): self.ex.run(c)
     def test_secret_env_scrubbed(self):
         os.environ["MY_API_KEY"] = "s3cret"
-        open(os.path.join(self.ws, "e.py"), "w").write("import os;print(os.environ.get('MY_API_KEY'))")
-        self.assertIn("None", self.ex.run("python3 e.py")[1])
+        wr(os.path.join(self.ws, "e.py"), "import os;print(os.environ.get('MY_API_KEY'))")
+        self.assertIn("None", self.ex.run("python e.py")[1])
     def test_risky_needs_approval_then_works(self):
-        open(os.path.join(self.ws, "old.txt"), "w").write("x")
+        wr(os.path.join(self.ws, "old.txt"), "x")
         with self.assertRaises(ApprovalRequired) as c: self.ex.delete("old.txt")
         aid = c.exception.approval_id; p = os.path.join(self.ws, "old.txt")
         with self.assertRaises(ApprovalRequired): self.ex.delete("old.txt", approval_id=aid)  # still pending
@@ -64,9 +85,9 @@ class TestExec(Base):
         a = self.store.request_approval(None, "act", ["delete"]); self.store.db.execute("UPDATE approvals SET status='approved' WHERE id=?", (a,)); self.store.db.commit()
         self.assertFalse(self.store.is_approved(a, "act"))
     def test_zip_checksum(self):
-        os.makedirs(os.path.join(self.ws, "pkg")); open(os.path.join(self.ws, "pkg", "a.txt"), "w").write("a")
+        os.makedirs(os.path.join(self.ws, "pkg")); wr(os.path.join(self.ws, "pkg", "a.txt"), "a")
         z, h = self.ex.make_zip("pkg", "out.zip"); self.assertTrue(self.ex.verify_zip(z))
-        open(z, "ab").write(b"junk"); self.assertFalse(self.ex.verify_zip(z))
+        wr(z, b"junk", "ab"); self.assertFalse(self.ex.verify_zip(z))
     def test_search(self):
         self.ex.write("a/notes.txt", "hello quotation"); self.assertEqual(len(self.ex.search(".", "quotation")), 1)
 
@@ -79,8 +100,8 @@ class TestRisk(unittest.TestCase):
 class TestAudit(Base):
     def test_chain_and_tamper(self):
         a = self.ctx["audit"]; a.log("x", "one"); a.log("x", "two"); self.assertTrue(a.verify()[0])
-        lines = open(a.path).read().splitlines(); lines[0] = lines[0].replace("one", "ONE")
-        open(a.path, "w").write("\n".join(lines) + "\n"); self.assertFalse(a.verify()[0])
+        lines = rd(a.path).splitlines(); lines[0] = lines[0].replace("one", "ONE")
+        wr(a.path, "\n".join(lines) + "\n"); self.assertFalse(a.verify()[0])
 
 class TestStore(Base):
     def test_duplicate_prevention(self):
@@ -147,7 +168,7 @@ class TestClaude(Base):
     def test_usage_tracked_and_key_in_header_only(self):
         c, t = self.mk([resp(TXT("ok"))]); c.message([{"role": "user", "content": "hi"}])
         self.assertEqual(c.usage()[0]["input"], 10); self.assertEqual(t.calls[0][0]["x-api-key"], "test-key")
-        self.assertNotIn("test-key", open(c.usage_path).read())
+        self.assertNotIn("test-key", rd(c.usage_path))
     def test_retry_on_overload_then_ok(self):
         c, t = self.mk([(529, {}, {}), resp(TXT("ok"))]); self.assertTrue(c.message([{"role": "user", "content": "x"}])); self.assertEqual(len(t.calls), 2)
     def test_model_fallback(self):
@@ -173,7 +194,7 @@ class TestClaude(Base):
         o = self.ctx["orch"]; r = o.submit("SIMTA Astrix quotation system complete pannu"); self.assertEqual(r["status"], "queued")
         self.assertEqual(o.submit("SIMTA Astrix quotation system complete pannu")["tasks"][0]["new"], False)  # no duplicates
         o.claude, _ = self.mk([resp(TXT("ok"))] * 10); res = o.run_all()
-        self.assertTrue(all(v == "done" for v in res.values())); self.assertIn("done", open(o.cp).read())
+        self.assertTrue(all(v == "done" for v in res.values())); self.assertIn("done", rd(o.cp))
     def test_orchestrator_blocks_without_key_and_resumes(self):
         os.environ.pop("ANTHROPIC_API_KEY"); o = self.ctx["orch"]; o.submit("WINNEX inventory system build pannu"); o.run_all()
         self.assertIn("blocked", self.store.summary()["tasks_by_status"])
@@ -187,7 +208,7 @@ class TestWeb(Base):
         super().setUp(); from http.server import ThreadingHTTPServer
         self.tok = "tok123"; self.srv = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(self.ctx, self.tok)); self.port = self.srv.server_port
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
-    def tearDown(self): self.srv.shutdown(); super().tearDown()
+    def tearDown(self): self.srv.shutdown(); self.srv.server_close(); super().tearDown()
     def req(self, path, data=None, cookie=True):
         r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers={"Cookie": f"jt={self.tok}"} if cookie else {})
         try:

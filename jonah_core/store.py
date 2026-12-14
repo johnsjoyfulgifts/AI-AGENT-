@@ -41,6 +41,9 @@ class Store:
             with os.fdopen(fd, "w") as f: f.write(secrets.token_hex(32))
         with open(self.secret_path) as f: self._key = f.read().strip().encode()
 
+    def close(self):
+        with self.db.lock: self.db.c.close()
+
     def _now(self): return time.strftime("%Y-%m-%dT%H:%M:%S")
     def _id(self, prefix, table):
         n = self.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] + 1

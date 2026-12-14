@@ -7,6 +7,8 @@ DENY_DIRS = {".ssh", ".aws", ".gnupg", ".git", "appdata", "$recycle.bin", "syste
 
 class AccessDenied(Exception): pass
 
+WIN_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
 class Sandbox:
     def __init__(self, roots, read_only=()):
         self.roots = [os.path.realpath(r) for r in roots]
@@ -15,17 +17,22 @@ class Sandbox:
 
     @staticmethod
     def _inside(path, root):
-        return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+        p, r = os.path.normcase(path), os.path.normcase(root).rstrip("\\/")   # Windows paths are case-insensitive
+        return p == r or p.startswith(r + os.sep)
 
     def resolve(self, path, write=False, allow_git=False):
         if "\x00" in path: raise AccessDenied("invalid path")
         base = self.roots[0]
-        rp = os.path.realpath(path if os.path.isabs(path) else os.path.join(base, path))  # follows symlinks
-        if not any(self._inside(rp, r) for r in self.roots):
-            raise AccessDenied(f"outside approved folders: {path}")
-        parts = [x.lower() for x in rp.split(os.sep)]
+        rp = os.path.realpath(path if os.path.isabs(path) else os.path.join(base, path))  # follows symlinks/junctions
+        root = next((r for r in self.roots if self._inside(rp, r)), None)
+        if root is None: raise AccessDenied(f"outside approved folders: {path}")
+        rel = os.path.relpath(rp, root)                      # protected-dir rules apply INSIDE the approved root only
+        parts = [x.lower() for x in rel.split(os.sep) if x not in (".", "")]
         if any(d in parts for d in DENY_DIRS if not (allow_git and d == ".git")):
             raise AccessDenied(f"protected directory: {path}")
+        for part in parts:                                    # Windows: alternate data streams, device names
+            if ":" in part: raise AccessDenied(f"stream/drive syntax not allowed: {path}")
+            if part.split(".")[0].rstrip(" ") in WIN_RESERVED: raise AccessDenied(f"reserved device name: {path}")
         name = os.path.basename(rp).lower()
         if any(fnmatch.fnmatch(name, pat) for pat in DENY_NAMES):
             raise AccessDenied(f"credential-like file blocked: {name}")

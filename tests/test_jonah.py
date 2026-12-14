@@ -1,4 +1,5 @@
 import os, subprocess, sys, tempfile, unittest, tarfile, glob
+PY = '"%s"' % sys.executable
 TOOL = os.path.join(os.path.dirname(__file__), "..", "tools", "jonah.py")
 
 class T(unittest.TestCase):
@@ -39,8 +40,8 @@ class T(unittest.TestCase):
     def test_backup_missing_fails(self):
         self.assertNotEqual(self.run_("backup","nope").returncode, 0)
     def test_verify_records_pass_and_fail(self):
-        self.assertEqual(self.run_("verify","true","--label","ok").returncode, 0)
-        self.assertEqual(self.run_("verify","false","--label","bad").returncode, 1)
+        self.assertEqual(self.run_("verify",PY+" -c pass","--label","ok").returncode, 0)
+        self.assertEqual(self.run_("verify",PY+" -c \"import sys; sys.exit(1)\"","--label","bad").returncode, 1)
         t = self.rd("TEST_RESULTS.md"); self.assertIn("ok — PASS", t); self.assertIn("bad — FAIL", t)
     def test_security_log(self):
         self.run_("security","high","SQLi in x")

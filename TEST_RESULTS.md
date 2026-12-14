@@ -27,3 +27,9 @@ FAILED (errors=1)
 OK
 ```
 
+## 2026-12-14 03:24 — after Windows fixes (Linux run; Windows rerun by owner pending) — PASS
+```
+
+OK (skipped=1)
+```
+

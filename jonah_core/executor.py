@@ -1,5 +1,5 @@
 """Local execution engine: sandboxed files, allow-listed commands, backups, zip, checksums, rollback."""
-import hashlib, os, re, shlex, shutil, subprocess, tarfile, time, zipfile
+import hashlib, io, json, os, re, shlex, shutil, subprocess, sys, tarfile, time, zipfile
 from .risk import classify
 from .sandbox import AccessDenied
 
@@ -59,19 +59,24 @@ class Executor:
     # ---- commands
     def run(self, command, cwd=None, task_id=None, approval_id=None, timeout=300):
         risks = classify(command); self._gate(task_id, f"run:{command}", risks, approval_id)
-        argv = shlex.split(command)
+        argv = shlex.split(command, posix=(os.name != "nt"))
+        argv = [a[1:-1] if len(a) > 1 and a[0] == a[-1] and a[0] in "\"'" else a for a in argv]
         if not argv: raise ValueError("empty command")
         exe = os.path.basename(argv[0]).lower().removesuffix(".exe")
         if exe not in ALLOWED_EXE: raise AccessDenied(f"executable not allow-listed: {exe}")
         if exe == "git" and (len(argv) < 2 or argv[1] not in SAFE_GIT): raise AccessDenied("git subcommand not allowed")
         if exe in ("python", "python3") and "-c" in argv[1:2]: raise AccessDenied("inline python -c blocked; use a script file")
         wd = self.sb.resolve(cwd or ".")
+        if exe == "echo": self.audit.log(self.actor, "run", {"cmd": command, "cwd": wd, "code": 0}, "low"); return 0, " ".join(argv[1:]) + "\n"   # builtin on Windows
+        if exe in ("python", "python3", "pytest", "pip"):               # no 'python3' on Windows; always use this interpreter
+            argv = [sys.executable] + (["-m", exe] if exe in ("pytest", "pip") else []) + argv[1:]
         for a in argv[1:]:                                   # path-looking args must stay in sandbox
             if a.startswith(("/", "~", "..")) or re.match(r"^[A-Za-z]:\\", a): self.sb.resolve(os.path.expanduser(a) if a.startswith("~") else a)
         env = {k: v for k, v in os.environ.items() if not SECRET_ENV.search(k)}
         t0 = time.time()
-        try: r = subprocess.run(argv, cwd=wd, capture_output=True, text=True, timeout=timeout, env=env, shell=False); code, out = r.returncode, (r.stdout + r.stderr)
+        try: r = subprocess.run(argv, cwd=wd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env, shell=False); code, out = r.returncode, (r.stdout + r.stderr)
         except subprocess.TimeoutExpired: code, out = 124, "timeout"
+        except FileNotFoundError: code, out = 127, f"command not found: {exe}"
         self.audit.log(self.actor, "run", {"cmd": command, "cwd": wd, "code": code, "secs": round(time.time() - t0, 2)}, "medium")
         return code, out[-20000:]
 
@@ -85,17 +90,22 @@ class Executor:
 
     def backup(self, paths):
         name = os.path.join(self.backup_dir, f"bk-{time.strftime('%Y%m%d-%H%M%S')}-{int(time.time()*1000)%1000:03d}.tar.gz")
+        manifest = {}
         with tarfile.open(name, "w:gz") as t:
-            for p in paths:
-                rp = self.sb.resolve(p); t.add(rp, arcname=rp.lstrip(os.sep).replace(":", ""))
-        self.audit.log(self.actor, "backup", {"archive": name, "paths": list(paths)}); return name
+            for i, p in enumerate(paths):
+                rp = self.sb.resolve(p); manifest[f"n{i}"] = rp; t.add(rp, arcname=f"n{i}")
+            data = json.dumps(manifest).encode(); ti = tarfile.TarInfo("manifest.json"); ti.size = len(data); t.addfile(ti, io.BytesIO(data))
+        self.audit.log(self.actor, "backup", {"archive": name, "paths": list(manifest.values())}); return name
 
-    def rollback(self, archive, dest="/"):
-        """Restore files from a backup archive to their original absolute paths (each re-checked by sandbox)."""
+    def rollback(self, archive):
+        """Restore to original locations recorded in the archive manifest; every target re-checked by the sandbox."""
         with tarfile.open(archive) as t:
+            manifest = json.loads(t.extractfile("manifest.json").read())
             for m in t.getmembers():
-                if not m.isfile(): continue
-                target = self.sb.resolve(os.path.join(dest, m.name), write=True)
+                if not m.isfile() or m.name == "manifest.json": continue
+                key, _, rest = m.name.partition("/")
+                if key not in manifest or ".." in rest.split("/"): raise AccessDenied(f"bad archive member {m.name}")
+                target = self.sb.resolve(os.path.join(manifest[key], *rest.split("/")) if rest else manifest[key], write=True)
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 with open(target, "wb") as f: f.write(t.extractfile(m).read())
         self.audit.log(self.actor, "rollback", {"archive": archive}, "medium")
