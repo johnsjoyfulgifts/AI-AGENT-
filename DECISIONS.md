@@ -1,3 +1,4 @@
 # Decisions
 
 - 2026-12-13 23:12 — Python stdlib-only CLI for memory/backup/guard; no external deps. Existing JONAH AI OS untouched.
+- 2026-12-14 02:52 — SIMTA task blocked: no SIMTA repo, PDFs or comparison report accessible (repo list empty; user's laptop folders not offered to cloud sessions). No specs invented.

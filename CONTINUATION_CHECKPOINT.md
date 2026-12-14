@@ -1,7 +1,7 @@
 # Continuation Checkpoint
 
-- Saved: 2026-12-13 23:12
-- Task: Build agent infrastructure
-- Done: Infra, 12 subagents, CLI, tests, sample project, docs v0.1.0
-- Next (exact stopping point): Await first real project from user; commit/push branch
-- Blockers/approvals: none
+- Saved: 2026-12-14 02:52
+- Task: SIMTA ASTRIX upgrade
+- Done: Searched container, repo list, computer folders: no inputs found
+- Next (exact stopping point): When inputs supplied: place under projects/simta-astrix-dev/ (copy), originals in projects/simta-astrix-original/ read-only; then run workflow from step 2
+- Blockers/approvals: Need: SIMTA project source, comparison report, both quotation PDFs
