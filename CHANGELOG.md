@@ -8,3 +8,4 @@
 - 2026-12-14 16:30 — CC guard hardening + tools/verify_cc_guard.py (90 PASS Linux live), 2 ResourceWarnings fixed, 92 unit tests
 - 2026-12-14 17:25 — rc4-core: drive-relative path denial, exe-reason ordering, verify script uses real Git Bash only + quiet output, +1 unit test (93)
 - 2026-12-14 17:33 — Windows verification of claude -p guard complete (rc4): reports added by owner commit a00d0f6
+- 2026-12-14 17:36 — tools/rc2_version_evidence.py (read-only folder-vs-ZIP SHA-256/manifest/version evidence, 7 tests) + docs/LAPTOP_INTEGRATION_PROMPT.md; 100 unit tests
