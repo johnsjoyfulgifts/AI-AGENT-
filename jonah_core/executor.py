@@ -1,6 +1,7 @@
 """Local execution engine: sandboxed files, allow-listed commands, backups, zip, checksums, rollback."""
 import hashlib, io, json, os, re, shlex, shutil, subprocess, sys, tarfile, time, zipfile
 from .risk import classify
+from . import crypto
 from .sandbox import AccessDenied
 
 ALLOWED_EXE = {"python", "python3", "pytest", "pip", "node", "npm", "npx", "git", "ls", "dir", "cat", "type", "echo", "pwd", "wc", "head", "tail", "grep", "tar", "unzip", "true", "false"}
@@ -96,6 +97,20 @@ class Executor:
                 rp = self.sb.resolve(p); manifest[f"n{i}"] = rp; t.add(rp, arcname=f"n{i}")
             data = json.dumps(manifest).encode(); ti = tarfile.TarInfo("manifest.json"); ti.size = len(data); t.addfile(ti, io.BytesIO(data))
         self.audit.log(self.actor, "backup", {"archive": name, "paths": list(manifest.values())}); return name
+
+    def backup_encrypted(self, paths):
+        """Backup then encrypt (AES-256-GCM); the plaintext archive is removed. Raises CryptoUnavailable if passphrase/library missing."""
+        plain = self.backup(paths)
+        try: out = crypto.encrypt_file(plain, plain + ".enc")
+        finally:
+            if os.path.exists(plain + ".enc"): os.remove(plain)
+        self.audit.log(self.actor, "backup-encrypted", {"archive": out}); return out
+
+    def rollback_encrypted(self, enc_archive):
+        tmp = enc_archive[:-4] + ".tmp.tar.gz"
+        try: crypto.decrypt_file(enc_archive, tmp); self.rollback(tmp)
+        finally:
+            if os.path.exists(tmp): os.remove(tmp)
 
     def rollback(self, archive):
         """Restore to original locations recorded in the archive manifest; every target re-checked by the sandbox."""

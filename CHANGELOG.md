@@ -3,3 +3,4 @@
 - 2026-12-13 23:12 — v0.1.0: agent infrastructure (CLAUDE.md, 12 subagents, tools/jonah.py, memory files) + inventory sample
 - 2026-12-14 03:08 — v1.0.0-dev: jonah_core (sandbox, hash-chained audit, store, approvals, executor, 12 agents, Claude client, orchestrator, local dashboard), docs, release ZIP+sha256
 - 2026-12-14 03:24 — Windows fixes from laptop run: sandbox deny-dirs relative to root, case-insensitive paths, ADS/device-name block, python3/echo mapping, manifest-based rollback, utf-8, test portability (+3 regression tests)
+- 2026-12-14 04:13 — Scheduler (persistent, idempotent per period), AES-256-GCM encrypted backups (scrypt key from env), dashboard 'Run queued work' (single-flight, CSRF), integration design, Tanglish guide, laptop audit prompt. 71 tests.

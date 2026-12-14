@@ -1,7 +1,7 @@
 # Continuation Checkpoint
 
-- Saved: 2026-12-14 03:28
+- Saved: 2026-12-14 04:14
 - Task: Laptop integration
-- Done: Windows suite green on owner laptop (56 OK, 1 skip); ZIP sha verified
-- Next (exact stopping point): Run Claude Code ON laptop in AI-AGENT- folder; read-only audit of JONAH AI OS RC2 (step 3), then finance privacy leak repro (step 4)
-- Blockers/approvals: cloud session cannot see RC2; needs laptop-side Claude Code session
+- Done: Cloud-side items finished: scheduler, encrypted backups, run button, docs, guide, ZIP rc1-core
+- Next (exact stopping point): On laptop: git pull; pip install -r requirements.txt; run tests; then paste docs/LAPTOP_AUDIT_PROMPT.md in Claude Code
+- Blockers/approvals: RC2 source/finance leak/integration/live Claude/SIMTA inputs = laptop or owner-supplied

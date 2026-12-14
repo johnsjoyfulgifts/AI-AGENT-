@@ -8,3 +8,5 @@
 | 2026-12-14 | low | Dashboard is HTTP on loopback only; do not expose to internet until independently reviewed (not certified) | accepted |
 | 2026-12-14 | info | Sandbox traversal/symlink/credential-file, approval tamper, CSRF, XSS escape, auth, rate-limit, SQLi tests pass | closed |
 | 2026-12-14 | low | Command allow-list is a heuristic; npm/pip/python scripts can run arbitrary code inside workspace | open |
+| 2026-12-14 | medium | Backup encryption implemented (AES-GCM); passphrase loss = unrecoverable backups; no key rotation yet | mitigated |
+| 2026-12-14 | low | Scheduler runs unattended but cannot approve; risky actions still queue for owner approval | accepted |

@@ -38,3 +38,9 @@ OK (skipped=1)
 OK (skipped=1)
 ```
 
+## 2026-12-14 04:14 — v1.0.0-rc1-core: 71 tests OK (Linux); fresh install from ZIP OK; Windows rerun pending — PASS
+```
+
+OK (skipped=1)
+```
+

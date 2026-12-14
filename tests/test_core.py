@@ -231,3 +231,52 @@ class TestWeb(Base):
     def test_binds_loopback(self): self.assertEqual(self.srv.server_address[0], "127.0.0.1")
 
 if __name__ == "__main__": unittest.main()
+
+class TestCrypto(Base):
+    def setUp(self): super().setUp(); os.environ["JONAH_BACKUP_PASSPHRASE"] = "correct horse battery staple"
+    def tearDown(self): os.environ.pop("JONAH_BACKUP_PASSPHRASE", None); super().tearDown()
+    def test_encrypted_backup_roundtrip(self):
+        p = os.path.join(self.ws, "secret.txt"); wr(p, "ரகசியம் data")
+        enc = self.ex.backup_encrypted(["secret.txt"]); self.assertTrue(enc.endswith(".enc"))
+        self.assertFalse([f for f in os.listdir(self.ex.backup_dir) if f.endswith(".tar.gz")])    # no plaintext left
+        self.assertNotIn(b"data", open(enc, "rb").read())
+        wr(p, "changed"); self.ex.rollback_encrypted(enc); self.assertEqual(rd(p), "ரகசியம் data")
+    def test_wrong_passphrase_and_tamper(self):
+        wr(os.path.join(self.ws, "a.txt"), "x"); enc = self.ex.backup_encrypted(["a.txt"])
+        os.environ["JONAH_BACKUP_PASSPHRASE"] = "a different long passphrase"
+        with self.assertRaises(ValueError): self.ex.rollback_encrypted(enc)
+        os.environ["JONAH_BACKUP_PASSPHRASE"] = "correct horse battery staple"
+        b = bytearray(open(enc, "rb").read()); b[-1] ^= 1; wr(enc, bytes(b), "wb")
+        with self.assertRaises(ValueError): self.ex.rollback_encrypted(enc)
+    def test_missing_or_short_passphrase_refused(self):
+        from jonah_core.crypto import CryptoUnavailable
+        wr(os.path.join(self.ws, "a.txt"), "x"); os.environ["JONAH_BACKUP_PASSPHRASE"] = "short"
+        with self.assertRaises(CryptoUnavailable): self.ex.backup_encrypted(["a.txt"])
+        self.assertFalse(os.path.exists(os.path.join(self.ex.backup_dir, "x.enc")))
+
+class TestScheduler(Base):
+    def test_due_submit_once_per_period_and_disable(self):
+        from jonah_core.scheduler import Scheduler
+        now = [1_000_000.0]; s = Scheduler(self.store, self.ctx["orch"], clock=lambda: now[0])
+        sid = s.add("WINNEX stock report", 60); self.assertEqual(s.tick(run=False), [sid]); first = self.store.summary()["tasks_by_status"]["queued"]
+        self.assertEqual(s.tick(run=False), [])                       # not due again
+        self.assertEqual(self.store.summary()["tasks_by_status"]["queued"], first)
+        now[0] += 3601; self.assertEqual(s.tick(run=False), [sid])    # next period -> new task
+        self.assertGreater(self.store.summary()["tasks_by_status"]["queued"], first)
+        s.set_enabled(sid, False); now[0] += 7200; self.assertEqual(s.tick(run=False), [])
+    def test_unknown_project_not_marked_run(self):
+        from jonah_core.scheduler import Scheduler
+        s = Scheduler(self.store, self.ctx["orch"]); s.add("something vague", 5); self.assertEqual(s.tick(run=False), []); self.assertEqual(len(s.due()), 1)
+    def test_validation(self):
+        from jonah_core.scheduler import Scheduler
+        with self.assertRaises(ValueError): Scheduler(self.store, self.ctx["orch"]).add("x", 0)
+
+class TestRunButton(TestWeb):
+    def test_run_single_flight_and_csrf(self):
+        import re, time; csrf = re.search(r'name=csrf value="([^"]+)"', self.req("/")[1]).group(1)
+        self.assertEqual(self.req("/run", b"csrf=bad")[0], 403)
+        gate = threading.Event(); calls = []
+        self.ctx["orch"].run_all = lambda: (calls.append(1), gate.wait(5))
+        self.assertIn("started", self.req("/run", f"csrf={csrf}".encode())[1].lower()); time.sleep(0.2)
+        self.assertIn("Already running", self.req("/run", f"csrf={csrf}".encode())[1]); gate.set(); time.sleep(0.2)
+        self.assertEqual(len(calls), 1)

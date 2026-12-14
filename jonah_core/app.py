@@ -27,11 +27,19 @@ input[type=text]{width:100%%;padding:.8rem;font-size:1.1rem;border:2px solid #34
 <h1>JONAH Personal AI Employee</h1>
 <p>Claude: <b>%(claude)s</b> &middot; Local agent: <b>connected (sandboxed)</b> &middot; Tokens today: %(tok)s</p>
 <form method=post action=/task><input type=hidden name=csrf value="%(csrf)s"><input type=text name=instruction placeholder="Enna work pannanum?" autofocus required maxlength=2000>
-<button>Start</button></form>%(msg)s
+<button>Add task</button></form>
+<form method=post action=/run><input type=hidden name=csrf value="%(csrf)s"><button>Run queued work now</button> %(running)s</form>%(msg)s
 <h2>Approval requests</h2>%(appr)s<h2>Projects &amp; tasks</h2>%(tasks)s<h2>Failed / blocked</h2>%(fail)s"""
 
 def make_handler(ctx, token):
-    csrf = secrets.token_hex(16); hits = {}; lock = threading.Lock()
+    csrf = secrets.token_hex(16); hits = {}; lock = threading.Lock(); runner = {"thread": None}
+    def start_run():
+        """Single-flight background run: a second click while running does nothing (no duplicate execution)."""
+        with lock:
+            t = runner["thread"]
+            if t and t.is_alive(): return False
+            runner["thread"] = threading.Thread(target=ctx["orch"].run_all, daemon=True); runner["thread"].start(); return True
+    ctx["_runner"] = runner
     def esc(x): return html.escape(str(x))
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -67,6 +75,9 @@ def make_handler(ctx, token):
                 r = ctx["orch"].submit(f.get("instruction", "")[:2000])
                 msg = f"<div class=card>Queued {len(r['tasks'])} task(s) for <b>{esc(r['project'])}</b>: {esc([t['agent'] for t in r['tasks']])}</div>" if r["status"] == "queued" else f"<div class='card warn'>{esc(r['question'])}</div>"
                 return self._send(200, self.render(msg))
+            if self.path == "/run":
+                started = start_run(); ctx["audit"].log("owner", "run-queued-work", {"started": started})
+                return self._send(200, self.render("<div class=card>Work started in background. Refresh to see progress.</div>" if started else "<div class='card warn'>Already running.</div>"))
             if self.path in ("/approve", "/deny"):
                 try: ctx["store"].decide(f.get("id", ""), self.path == "/approve"); ctx["audit"].log("owner", self.path[1:], {"approval": f.get("id")}, "high")
                 except ValueError: pass
@@ -78,7 +89,7 @@ def make_handler(ctx, token):
             rows = ctx["store"].db.execute("SELECT t.id,p.name,t.agent,t.status,t.description FROM tasks t JOIN projects p ON p.id=t.project_id ORDER BY t.id DESC LIMIT 30").fetchall()
             tasks = "<table><tr><th>Task<th>Project<th>Agent<th>Status<th>Work</tr>" + "".join(f"<tr><td>{esc(r[0])}<td>{esc(r[1])}<td>{esc(r[2])}<td>{esc(r[3])}<td>{esc(r[4][:80])}</tr>" for r in rows) + "</table>" if rows else "No tasks yet."
             fail = "".join(f"<div class=card>{esc(x['id'])}: {esc(x['error'])}</div>" for x in s["failed"]) or "None"
-            return PAGE % dict(claude="ready" if ctx["claude"].has_credential() else "no API key configured", tok=u["input"] + u["output"], csrf=csrf, msg=msg, appr=appr, tasks=tasks, fail=fail)
+            return PAGE % dict(claude="ready" if ctx["claude"].has_credential() else "no API key configured", tok=u["input"] + u["output"], running=("<b>(running...)</b>" if (runner["thread"] and runner["thread"].is_alive()) else ""), csrf=csrf, msg=msg, appr=appr, tasks=tasks, fail=fail)
     return H
 
 def serve(base, port=8765):

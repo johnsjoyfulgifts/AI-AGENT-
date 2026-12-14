@@ -33,6 +33,7 @@ class Store:
           started TEXT, completed TEXT, outputs TEXT DEFAULT '[]', test_result TEXT, error TEXT);
         CREATE TABLE IF NOT EXISTS approvals(id TEXT PRIMARY KEY, task_id TEXT, action TEXT NOT NULL, risks TEXT, status TEXT DEFAULT 'pending',
           decided TEXT, sig TEXT);
+        CREATE TABLE IF NOT EXISTS schedules(id TEXT PRIMARY KEY, instruction TEXT NOT NULL, every_minutes INTEGER NOT NULL, enabled INTEGER DEFAULT 1, last_run TEXT);
         """)
         self._lock = threading.RLock()
         self.secret_path = secret_path or path + ".key"
