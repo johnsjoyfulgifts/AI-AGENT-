@@ -3,9 +3,11 @@ import json, os, re
 from concurrent.futures import ThreadPoolExecutor
 from . import agents as ag
 from .claude_client import agent_loop, ClaudeUnavailable, UsageLimit
+from .claude_code_backend import denial_pattern
 
 class Orchestrator:
-    def __init__(self, store, executor, audit, claude, memory, projects_cfg, checkpoint_path):
+    def __init__(self, store, executor, audit, claude, memory, projects_cfg, checkpoint_path, cc=None, workspace_root=None):
+        self.cc, self.ws_root = cc, workspace_root
         self.store, self.ex, self.audit, self.claude, self.memory, self.cp = store, executor, audit, claude, memory, checkpoint_path
         with open(projects_cfg, encoding="utf-8") as f: self.projects = json.load(f)["projects"]
 
@@ -41,12 +43,41 @@ class Orchestrator:
                 "never store or print secrets, never touch JONAH AI OS running installs. If a tool says BLOCKED for approval, continue other independent work and report it. "
                 "Finish with a short summary: files changed, tests run, pending items.\n\nProject memory:\n" + self.memory.show("PROJECT_MEMORY.md")[-3000:])
 
+    def backend(self):
+        mode = self.claude.cfg.get("backend", "auto")
+        if mode == "api" or (mode == "auto" and self.claude.has_credential()): return "api" if self.claude.has_credential() else None
+        if mode in ("claude_code", "auto") and self.cc and self.cc.available(): return "claude_code"
+        return None
+
+    def _run_cc(self, task, proj):
+        tid, a = task["id"], task["agent"]
+        ws = os.path.join(self.ws_root, os.path.basename(self.projects[proj]["workspace"])); os.makedirs(ws, exist_ok=True)
+        ws = self.ex.sb.resolve(ws)                                    # must be an approved folder
+        extra = []
+        for r in self.store.db.execute("SELECT id, action FROM approvals WHERE task_id=? AND status='approved' AND action LIKE 'cc:%'", (tid,)).fetchall():
+            if self.store.is_approved(r["id"], r["action"]): extra.append(r["action"][3:])   # exact, signature-checked
+        text, denials = self.cc.run(task["description"], ws, system=self._system(a, proj), extra_allow=extra, roots=self.ex.sb.roots, read_only=self.ex.sb.read_only)
+        pending = []
+        for d in denials:
+            pat = denial_pattern(d)
+            seen = self.store.db.execute("SELECT 1 FROM approvals WHERE task_id=? AND action=?", (tid, "cc:" + pat)).fetchone() if pat else True
+            if pat and not seen:
+                pending.append(self.store.request_approval(tid, "cc:" + pat, ["claude-code-denied"]))
+                self.audit.log(a, "approval-requested", {"tool": d["tool"], "approval": pending[-1]}, "high")
+        return text, pending
+
     def run_task(self, task):
         tid = task["id"]; a = task["agent"]
         proj = self.store.db.execute("SELECT name FROM projects WHERE id=?", (task["project_id"],)).fetchone()["name"]
-        if not self.claude.has_credential():
-            self.store.set_status(tid, "blocked", error="No Claude API credential configured"); return "blocked"
+        be = self.backend()
+        if not be:
+            self.store.set_status(tid, "blocked", error="No Claude access: set ANTHROPIC_API_KEY, or install/sign in to Claude Code CLI"); return "blocked"
         try:
+            if be == "claude_code":
+                text, pending = self._run_cc(task, proj)
+                if pending:
+                    self.store.set_status(tid, "awaiting_approval", outputs=[text[:2000]], error=f"needs owner approval: {pending}"); return "awaiting_approval"
+                self.store.set_status(tid, "done", outputs=[text[:2000]]); self.audit.log(a, "task-done", {"task": tid, "backend": "claude_code"}); return "done"
             text, steps = agent_loop(self.claude, self.ex, self._system(a, proj), task["description"], tid, max_steps=self.claude.cfg["max_tool_steps"],
                                      tier="complex" if a in ("orchestrator", "security_engineer") else "routine")
             self.store.set_status(tid, "done", outputs=[text[:2000]], test_result=None); self.audit.log(a, "task-done", {"task": tid, "steps": steps}); return "done"

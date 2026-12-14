@@ -3,7 +3,7 @@ import hashlib, hmac, json, os, secrets, sqlite3, threading, time
 
 STATUSES = ("queued", "running", "awaiting_approval", "blocked", "failed", "done")
 TRANSITIONS = {"queued": {"running", "blocked"}, "running": {"done", "failed", "awaiting_approval", "blocked"},
-               "awaiting_approval": {"running", "blocked", "failed"}, "blocked": {"queued"}, "failed": {"queued"}, "done": set()}
+               "awaiting_approval": {"running", "queued", "blocked", "failed"}, "blocked": {"queued"}, "failed": {"queued"}, "done": set()}
 MAX_RETRIES = 3
 
 class _Res:
@@ -75,7 +75,10 @@ class Store:
             return self.get(r["id"]) if cur.rowcount else None
 
     def unblock_all(self):
-        self.db.execute("UPDATE tasks SET status='queued' WHERE status='blocked'"); self.db.commit()
+        """blocked -> queued; awaiting_approval -> queued once none of its approvals is still pending (approved OR denied)."""
+        self.db.execute("UPDATE tasks SET status='queued' WHERE status='blocked'")
+        self.db.execute("UPDATE tasks SET status='queued' WHERE status='awaiting_approval' AND id NOT IN (SELECT task_id FROM approvals WHERE status='pending' AND task_id IS NOT NULL)")
+        self.db.commit()
 
     def set_status(self, tid, new, **kw):
         t = self.get(tid)

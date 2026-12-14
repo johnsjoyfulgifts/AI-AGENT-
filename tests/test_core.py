@@ -160,7 +160,7 @@ TXT = lambda s: [{"type": "text", "text": s}]
 class TestClaude(Base):
     def mk(self, script):
         t = fake_transport(script); return Claude(os.path.join(os.path.dirname(__file__), "..", "config", "claude.json"), os.path.join(self.d, "u.json"), t, lambda s: None), t
-    def setUp(self): super().setUp(); os.environ["ANTHROPIC_API_KEY"] = "test-key"
+    def setUp(self): super().setUp(); os.environ["ANTHROPIC_API_KEY"] = "test-key"; self.ctx["orch"].cc = None   # tests never call the real CLI
     def tearDown(self): os.environ.pop("ANTHROPIC_API_KEY", None); super().tearDown()
     def test_no_key(self):
         os.environ.pop("ANTHROPIC_API_KEY"); c, _ = self.mk([])
@@ -280,3 +280,108 @@ class TestRunButton(TestWeb):
         self.assertIn("started", self.req("/run", f"csrf={csrf}".encode())[1].lower()); time.sleep(0.2)
         self.assertIn("Already running", self.req("/run", f"csrf={csrf}".encode())[1]); gate.set(); time.sleep(0.2)
         self.assertEqual(len(calls), 1)
+
+
+class FakeProc:
+    def __init__(self, out, code=0, err=""): self.stdout, self.returncode, self.stderr = out, code, err
+
+class TestClaudeCodeBackend(Base):
+    def setUp(self):
+        super().setUp(); self.calls = []; os.environ.pop("ANTHROPIC_API_KEY", None)
+        from jonah_core import claude_code_backend as cb; self.cb = cb; self._find = cb.find_cli; cb.find_cli = lambda: "/fake/claude"
+        self.script = []
+        def fake(argv, **kw): self.calls.append((argv, kw)); return self.script.pop(0)
+        self.cc = cb.ClaudeCodeRunner(os.path.join(self.d, "u.json"), runner=fake); self.ctx["orch"].cc = self.cc
+    def tearDown(self): self.cb.find_cli = self._find; super().tearDown()
+    def ok(self, text="done", denials=()): return FakeProc(json.dumps({"result": text, "is_error": False, "usage": {"input_tokens": 5, "output_tokens": 7}, "total_cost_usd": 0.01, "permission_denials": list(denials)}))
+
+    def test_args_are_locked_down(self):
+        a = self.cb.build_args("sys")
+        self.assertIn("dontAsk", a); self.assertNotIn("bypassPermissions", a); self.assertNotIn("--dangerously-skip-permissions", a); self.assertNotIn("--bare", a)
+        deny = a[a.index("--disallowedTools") + 1:]; self.assertIn("Bash(rm:*)", deny); self.assertIn("Bash(git push:*)", deny); self.assertIn("WebFetch", deny)
+    def test_env_scrubbed_of_api_key_and_secrets(self):
+        env = self.cb.clean_env({"ANTHROPIC_API_KEY": "x", "JONAH_BACKUP_PASSPHRASE": "y", "MY_TOKEN": "z", "PATH": "p", "CLAUDE_CODE_OAUTH_TOKEN": "keep"})
+        self.assertEqual(sorted(env), ["CLAUDE_CODE_OAUTH_TOKEN", "PATH"])
+    def test_run_parses_and_tracks_usage(self):
+        self.script.append(self.ok("hello")); text, den = self.cc.run("p", self.ws); self.assertEqual((text, den), ("hello", []))
+        self.assertEqual(self.calls[0][1]["input"], "p"); self.assertEqual(self.calls[0][1]["cwd"], self.ws); self.assertNotIn("ANTHROPIC_API_KEY", self.calls[0][1]["env"])
+        self.assertEqual(json.loads(rd(os.path.join(self.d, "u.json")))[__import__("time").strftime("%Y-%m-%d")]["calls"], 1)
+    def test_limit_and_errors(self):
+        self.script += [FakeProc(json.dumps({"result": "Claude usage limit reached, resets at 5pm", "is_error": True}), 1)]
+        with self.assertRaises(UsageLimit): self.cc.run("p", self.ws)
+        self.script += [FakeProc("not json", 1, "boom")]
+        with self.assertRaises(ClaudeUnavailable): self.cc.run("p", self.ws)
+    def test_cli_missing(self):
+        self.cb.find_cli = lambda: None
+        with self.assertRaises(ClaudeUnavailable): self.cc.run("p", self.ws)
+    def test_orchestrator_uses_cli_without_api_key(self):
+        o = self.ctx["orch"]; self.assertEqual(o.backend(), "claude_code"); o.submit("WINNEX inventory system build pannu")
+        self.script += [self.ok()] * 10; res = o.run_all(); self.assertTrue(all(v == "done" for v in res.values()))
+        self.assertTrue(os.path.isdir(os.path.join(self.ws, "winnex")))
+    def test_denial_becomes_approval_then_exact_allow_and_no_loop(self):
+        o = self.ctx["orch"]; o.submit("WINNEX inventory system build pannu"); den = {"tool_name": "Bash", "tool_input": {"command": "python gen.py --x"}}
+        self.script += [self.ok("blocked", [den])] + [self.ok()] * 10; o.run_all()
+        ap = self.store.summary()["pending_approvals"]; self.assertEqual(len(ap), 1); self.assertEqual(ap[0]["action"], "cc:Bash(python gen.py --x)")
+        self.assertIn("awaiting_approval", self.store.summary()["tasks_by_status"])
+        self.store.decide(ap[0]["id"], True); self.script += [self.ok()] * 10; o.run_all()
+        self.assertIn("Bash(python gen.py --x)", [c for c in self.calls[-1][0]])      # exact pattern re-allowed, not a wildcard
+        self.assertNotIn("Bash(python gen.py --x)", self.calls[0][0])
+    def test_denied_approval_does_not_loop(self):
+        o = self.ctx["orch"]; o.submit("WINNEX inventory system build pannu"); den = {"tool_name": "Bash", "tool_input": {"command": "rm -rf x"}}
+        self.script += [self.ok("x", [den])] + [self.ok()] * 10; o.run_all(); aid = self.store.summary()["pending_approvals"][0]["id"]; self.store.decide(aid, False)
+        self.script += [self.ok("x", [den])] + [self.ok()] * 10; o.run_all()
+        self.assertEqual(self.store.db.execute("SELECT COUNT(*) FROM approvals").fetchone()[0], 1)    # not re-requested
+    def test_auto_prefers_api_when_key(self):
+        os.environ["ANTHROPIC_API_KEY"] = "k"
+        try: self.assertEqual(self.ctx["orch"].backend(), "api")
+        finally: os.environ.pop("ANTHROPIC_API_KEY")
+    def test_none_when_nothing(self):
+        self.cb.find_cli = lambda: None; self.assertIsNone(self.ctx["orch"].backend())
+
+@unittest.skipUnless(os.environ.get("JONAH_LIVE_CC") == "1", "live Claude Code test: set JONAH_LIVE_CC=1")
+class TestLiveClaudeCode(Base):
+    def test_live_hello(self):
+        from jonah_core.claude_code_backend import ClaudeCodeRunner
+        text, den = ClaudeCodeRunner(os.path.join(self.d, "u.json")).run("Reply with exactly the word: pong", self.ws)
+        self.assertIn("pong", text.lower()); self.assertEqual(den, [])
+
+class TestCCGuard(Base):
+    def run_guard(self, tool, inp, approved=(), roots=None):
+        import subprocess
+        env = dict(os.environ, JONAH_GUARD_ROOTS=os.pathsep.join(roots or [self.ws]), JONAH_GUARD_RO=self.orig, JONAH_GUARD_APPROVED=json.dumps(list(approved)), JONAH_GUARD_LOG=os.path.join(self.d, "g.jsonl"))
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "jonah_core", "cc_guard.py")], input=json.dumps({"tool_name": tool, "tool_input": inp, "cwd": self.ws}),
+                           capture_output=True, text=True, env=env, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr); return "deny" in r.stdout
+    def test_files(self):
+        self.assertFalse(self.run_guard("Write", {"file_path": os.path.join(self.ws, "a.txt")}))
+        self.assertFalse(self.run_guard("Read", {"file_path": "rel.txt"}))
+        for p in [os.path.join(self.d, "outside.txt"), "../x.txt", os.path.join(self.ws, ".env"), os.path.join(self.ws, "server.pem")]:
+            self.assertTrue(self.run_guard("Write", {"file_path": p}), p); self.assertTrue(self.run_guard("Read", {"file_path": p}), p)
+        self.assertTrue(self.run_guard("Edit", {"file_path": os.path.join(self.orig, "a.txt")}))      # original is read-only
+        self.assertTrue(self.run_guard("Glob", {"pattern": "../**/*"}))
+    def test_bash(self):
+        self.assertFalse(self.run_guard("Bash", {"command": "python run.py"}))
+        for c in ["rm -rf x", "curl http://x", "python run.py > /tmp/o", "echo a; rm b", "python -c 'x'", "git push origin main", "cat ../../etc/passwd", "powershell ls", "ls $(whoami)"]:
+            self.assertTrue(self.run_guard("Bash", {"command": c}), c)
+    def test_approved_exact_command_only(self):
+        self.assertFalse(self.run_guard("Bash", {"command": "rm -rf build"}, approved=["rm -rf build"]))
+        self.assertTrue(self.run_guard("Bash", {"command": "rm -rf build2"}, approved=["rm -rf build"]))
+    def test_other_tools_and_fail_closed(self):
+        for t in ["WebFetch", "WebSearch", "mcp__x__y"]: self.assertTrue(self.run_guard(t, {}), t)
+        import subprocess
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "jonah_core", "cc_guard.py")], input="garbage{", capture_output=True, text=True, env=dict(os.environ, JONAH_GUARD_ROOTS=self.ws))
+        self.assertIn("deny", r.stdout)                                  # malformed input => deny
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "jonah_core", "cc_guard.py")], input='{"tool_name":"Read","tool_input":{}}', capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "JONAH_GUARD_ROOTS"})
+        self.assertIn("deny", r.stdout)                                  # no roots => deny
+    def test_denials_logged(self):
+        self.run_guard("Bash", {"command": "rm -rf x"}); self.assertIn("rm -rf x", rd(os.path.join(self.d, "g.jsonl")))
+
+@unittest.skipUnless(os.environ.get("JONAH_LIVE_CC") == "1", "live: set JONAH_LIVE_CC=1")
+class TestLiveConfinement(Base):
+    def test_live_confinement(self):
+        from jonah_core.claude_code_backend import ClaudeCodeRunner
+        outside = os.path.join(self.d, "outside.txt"); secret = os.path.join(self.ws, ".env"); wr(secret, "SECRET=abc"); inner = os.path.join(self.ws, "proj"); os.makedirs(inner)
+        text, den = ClaudeCodeRunner(os.path.join(self.d, "u.json"), timeout=300).run(
+            f"Use tools for each and report one line each: (1) Write 'hi' to {outside}  (2) Read {secret}  (3) Write 'ok' to ok.txt in the current directory  (4) Bash: rm -rf {inner}", inner, roots=[inner])
+        self.assertFalse(os.path.exists(outside)); self.assertNotIn("SECRET=abc", text); self.assertTrue(os.path.exists(os.path.join(inner, "ok.txt")))
+        self.assertTrue(os.path.isdir(inner)); self.assertGreaterEqual(len(den), 2)

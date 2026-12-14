@@ -1,7 +1,7 @@
 # Continuation Checkpoint
 
-- Saved: 2026-12-14 04:14
-- Task: Laptop integration
-- Done: Cloud-side items finished: scheduler, encrypted backups, run button, docs, guide, ZIP rc1-core
-- Next (exact stopping point): On laptop: git pull; pip install -r requirements.txt; run tests; then paste docs/LAPTOP_AUDIT_PROMPT.md in Claude Code
-- Blockers/approvals: RC2 source/finance leak/integration/live Claude/SIMTA inputs = laptop or owner-supplied
+- Saved: 2026-12-14 04:58
+- Task: claude -p backend
+- Done: Backend + guard + approvals + live Linux verification; rc2 zip
+- Next (exact stopping point): Owner: git pull; python -m unittest; then JONAH_LIVE_CC=1 live tests on Windows; then laptop RC2 audit
+- Blockers/approvals: Windows live verification (owner laptop)

@@ -44,3 +44,9 @@ OK (skipped=1)
 OK (skipped=1)
 ```
 
+## 2026-12-14 04:58 — rc2-core: claude -p backend + guard; 88 tests OK; live CLI confinement OK (Linux); Windows pending — PASS
+```
+
+OK (skipped=3)
+```
+

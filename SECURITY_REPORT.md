@@ -10,3 +10,5 @@
 | 2026-12-14 | low | Command allow-list is a heuristic; npm/pip/python scripts can run arbitrary code inside workspace | open |
 | 2026-12-14 | medium | Backup encryption implemented (AES-GCM); passphrase loss = unrecoverable backups; no key rotation yet | mitigated |
 | 2026-12-14 | low | Scheduler runs unattended but cannot approve; risky actions still queue for owner approval | accepted |
+| 2026-12-14 | high | FOUND+FIXED: bare Read/Write allow rules let claude -p write outside workspace and read .env (live test). Fix: PreToolUse sandbox guard hook, fail-closed; live confinement test added | fixed |
+| 2026-12-14 | medium | Claude Code mode weaker than API mode: allowed python scripts run with user rights; Windows hook behaviour unverified | open |

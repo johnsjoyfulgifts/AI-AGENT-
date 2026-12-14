@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 from .audit import AuditLog
 from .claude_client import Claude
+from .claude_code_backend import ClaudeCodeRunner
 from .executor import Executor
 from .memory import Memory
 from .orchestrator import Orchestrator
@@ -17,7 +18,7 @@ def build(base, roots=None, read_only=()):
     sb = Sandbox(roots, read_only); audit = AuditLog(os.path.join(d, "audit.jsonl")); store = Store(os.path.join(d, "jonah.db"))
     ex = Executor(sb, store, audit, os.path.join(d, "backups")); mem = Memory(os.path.join(base, "memory"))
     cl = Claude(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "claude.json"), os.path.join(d, "usage.json"))
-    orch = Orchestrator(store, ex, audit, cl, mem, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "projects.json"), os.path.join(base, "CONTINUATION_CHECKPOINT.md"))
+    orch = Orchestrator(store, ex, audit, cl, mem, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "projects.json"), os.path.join(base, "CONTINUATION_CHECKPOINT.md"), cc=ClaudeCodeRunner(os.path.join(d, "usage.json")), workspace_root=roots[0])
     return dict(sandbox=sb, audit=audit, store=store, executor=ex, memory=mem, claude=cl, orch=orch)
 
 PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>JONAH Personal AI Employee</title>
@@ -89,7 +90,7 @@ def make_handler(ctx, token):
             rows = ctx["store"].db.execute("SELECT t.id,p.name,t.agent,t.status,t.description FROM tasks t JOIN projects p ON p.id=t.project_id ORDER BY t.id DESC LIMIT 30").fetchall()
             tasks = "<table><tr><th>Task<th>Project<th>Agent<th>Status<th>Work</tr>" + "".join(f"<tr><td>{esc(r[0])}<td>{esc(r[1])}<td>{esc(r[2])}<td>{esc(r[3])}<td>{esc(r[4][:80])}</tr>" for r in rows) + "</table>" if rows else "No tasks yet."
             fail = "".join(f"<div class=card>{esc(x['id'])}: {esc(x['error'])}</div>" for x in s["failed"]) or "None"
-            return PAGE % dict(claude="ready" if ctx["claude"].has_credential() else "no API key configured", tok=u["input"] + u["output"], running=("<b>(running...)</b>" if (runner["thread"] and runner["thread"].is_alive()) else ""), csrf=csrf, msg=msg, appr=appr, tasks=tasks, fail=fail)
+            return PAGE % dict(claude={"api": "ready (API key)", "claude_code": "ready (Claude Code login, no API key)", None: "not configured"}[ctx["orch"].backend()], tok=u["input"] + u["output"], running=("<b>(running...)</b>" if (runner["thread"] and runner["thread"].is_alive()) else ""), csrf=csrf, msg=msg, appr=appr, tasks=tasks, fail=fail)
     return H
 
 def serve(base, port=8765):
