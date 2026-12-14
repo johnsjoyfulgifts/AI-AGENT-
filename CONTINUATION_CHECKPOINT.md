@@ -1,7 +1,7 @@
 # Continuation Checkpoint
 
-- Saved: 2026-12-14 03:18
+- Saved: 2026-12-14 03:28
 - Task: Laptop integration
-- Done: Verified cloud: branch==origin, 53 tests OK, ZIP sha OK; wrote docs/WINDOWS_SETUP.md
-- Next (exact stopping point): Owner runs docs/WINDOWS_SETUP.md steps A-D on laptop; then audit RC2 read-only
-- Blockers/approvals: RC2 not reachable from cloud; items 3-8 need laptop session
+- Done: Windows suite green on owner laptop (56 OK, 1 skip); ZIP sha verified
+- Next (exact stopping point): Run Claude Code ON laptop in AI-AGENT- folder; read-only audit of JONAH AI OS RC2 (step 3), then finance privacy leak repro (step 4)
+- Blockers/approvals: cloud session cannot see RC2; needs laptop-side Claude Code session

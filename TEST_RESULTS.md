@@ -33,3 +33,8 @@ OK
 OK (skipped=1)
 ```
 
+## 2026-12-14 03:28 — WINDOWS (owner laptop, Python 3.12): 56 tests OK, 1 skipped (symlink privilege) — PASS
+```
+OK (skipped=1)
+```
+
